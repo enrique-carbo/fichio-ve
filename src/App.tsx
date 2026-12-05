@@ -1,0 +1,1352 @@
+import { useEffect, useRef, useState, type ClipboardEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  AlertTriangle,
+  ArchiveRestore,
+  Check,
+  Download,
+  Lock,
+  Shield,
+  Unlock,
+  Upload,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
+
+import { PatientDetailView } from "./components/PatientDetailView";
+import { PractitionerProfileView } from "./components/PractitionerProfileView";
+import { formatBytes, formatDate } from "./lib/format";
+import type {
+  CreatedVault,
+  ExportSummary,
+  MediaInfo,
+  NewRevision,
+  PatientDetail,
+  PatientSummary,
+  PractitionerProfile,
+  RestoredVault,
+  SavedPhoto,
+  VaultStatus,
+  VaultSummary,
+} from "./types";
+
+const IMAGE_EXTENSIONS = [
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "tif",
+  "tiff",
+  "bmp",
+  "gif",
+];
+
+function emptyWords(): string[] {
+  return Array<string>(12).fill("");
+}
+
+type PendingPhoto = {
+  info: MediaInfo;
+  url: string;
+};
+
+function App() {
+  const [status, setStatus] = useState<VaultStatus | null>(null);
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [phrase, setPhrase] = useState<string | null>(null);
+  const [pendingPhotos, setPendingPhotos] = useState<PendingPhoto[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restorePath, setRestorePath] = useState<string | null>(null);
+  const [words, setWords] = useState<string[]>(emptyWords);
+  const [newPassword, setNewPassword] = useState("");
+  const [newConfirmation, setNewConfirmation] = useState("");
+  const [wordlist, setWordlist] = useState<string[]>([]);
+  const [patientName, setPatientName] = useState("");
+  const [patientCode, setPatientCode] = useState("");
+  const [saveMode, setSaveMode] = useState<"new" | "existing">("new");
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [patients, setPatients] = useState<PatientSummary[]>([]);
+  const [patientQuery, setPatientQuery] = useState("");
+  const [selectedPatient, setSelectedPatient] = useState<PatientDetail | null>(null);
+  const [profile, setProfile] = useState<PractitionerProfile | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const [directoryVersion, setDirectoryVersion] = useState(0);
+  const pendingUrlsRef = useRef<string[]>([]);
+
+  const exists = status?.exists ?? false;
+  const unlocked = status?.unlocked ?? false;
+  const summary = status?.summary ?? null;
+  const canCreate = status?.canCreate ?? false;
+  const devCreate = status?.devCreate ?? false;
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke<VaultStatus>("vault_status")
+      .then((value) => {
+        if (!cancelled) setStatus(value);
+      })
+      .catch((cause) => {
+        if (!cancelled) setError(String(cause));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke<string[]>("bip39_wordlist")
+      .then((value) => {
+        if (!cancelled) setWordlist(value);
+      })
+      .catch(() => {
+        // El autocompletado es opcional; los campos siguen funcionando.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!unlocked) {
+      setPatients([]);
+      setSelectedPatient(null);
+      return;
+    }
+
+    let active = true;
+    invoke<PatientSummary[]>("list_patients", { query: patientQuery })
+      .then((list) => {
+        if (active) setPatients(list);
+      })
+      .catch((cause) => {
+        if (active) setError(String(cause));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [unlocked, patientQuery, directoryVersion]);
+
+  useEffect(() => {
+    return () => {
+      pendingUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      pendingUrlsRef.current = [];
+    };
+  }, []);
+
+  function clearPending() {
+    pendingUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    pendingUrlsRef.current = [];
+    setPendingPhotos([]);
+  }
+
+  function replacePending(photos: PendingPhoto[]) {
+    clearPending();
+    pendingUrlsRef.current = photos.map((photo) => photo.url);
+    setPendingPhotos(photos);
+  }
+
+  async function run<T>(task: () => Promise<T>): Promise<T | null> {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      return await task();
+    } catch (cause) {
+      setError(String(cause));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createVault() {
+    if (password.length < 8) {
+      setError("Usá una contraseña de al menos 8 caracteres.");
+      return;
+    }
+    if (password !== confirmation) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    const created = await run(() =>
+      invoke<CreatedVault>("create_vault", { password }),
+    );
+    if (!created) return;
+
+    setPhrase(created.phrase);
+    setStatus((current) => ({
+      exists: true,
+      unlocked: true,
+      summary: created.summary,
+      canCreate: current?.canCreate ?? false,
+      devCreate: current?.devCreate ?? false,
+    }));
+    setPassword("");
+    setConfirmation("");
+  }
+
+  async function unlockVault() {
+    if (!password) {
+      setError("Ingresá la contraseña.");
+      return;
+    }
+
+    const summary = await run(() =>
+      invoke<VaultSummary>("unlock_vault", { password }),
+    );
+    if (!summary) return;
+
+    setStatus((current) => ({
+      exists: true,
+      unlocked: true,
+      summary,
+      canCreate: current?.canCreate ?? false,
+      devCreate: current?.devCreate ?? false,
+    }));
+    setPassword("");
+    if (summary.recoveredFromBackup) {
+      setNotice(
+        "La bóveda principal estaba dañada; se restauró desde el respaldo.",
+      );
+    }
+  }
+
+  async function lockVault() {
+    const locked = await run(async () => {
+      await invoke("lock_vault");
+      return true;
+    });
+    if (!locked) return;
+
+    setStatus((current) => ({
+      exists: true,
+      unlocked: false,
+      summary: null,
+      canCreate: current?.canCreate ?? false,
+      devCreate: current?.devCreate ?? false,
+    }));
+    clearPending();
+    setPhrase(null);
+    setPassword("");
+    setRecovering(false);
+    setRestoring(false);
+    setRestorePath(null);
+    setWords(emptyWords());
+    setNewPassword("");
+    setNewConfirmation("");
+    setPatientName("");
+    setPatientCode("");
+    setSaveMode("new");
+    setSelectedPatientId("");
+    setPatients([]);
+    setPatientQuery("");
+    setSelectedPatient(null);
+    setProfile(null);
+    setProfileOpen(false);
+    setShowArchived(false);
+  }
+
+  function startRecovery() {
+    setRecovering(true);
+    setError(null);
+    setNotice(null);
+    setPassword("");
+  }
+
+  function cancelRecovery() {
+    setRecovering(false);
+    setWords(emptyWords());
+    setNewPassword("");
+    setNewConfirmation("");
+    setError(null);
+  }
+
+  async function startRestore() {
+    const path = await run(() =>
+      open({
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
+      }),
+    );
+    if (!path || Array.isArray(path)) return;
+
+    setRestorePath(path);
+    setRestoring(true);
+    setPassword("");
+    setError(null);
+    setNotice(null);
+  }
+
+  function cancelRestore() {
+    setRestoring(false);
+    setRestorePath(null);
+    setPassword("");
+    setError(null);
+  }
+
+  async function restoreVault() {
+    if (!restorePath) {
+      setError("Elegí un paquete .zip.");
+      return;
+    }
+    if (!password) {
+      setError("Ingresá la contraseña que usás en Android.");
+      return;
+    }
+
+    const restored = await run(() =>
+      invoke<RestoredVault>("restore_vault_zip", {
+        path: restorePath,
+        password,
+      }),
+    );
+    if (!restored) {
+      setPassword("");
+      return;
+    }
+
+    setStatus((current) => ({
+      exists: true,
+      unlocked: true,
+      summary: restored.summary,
+      canCreate: current?.canCreate ?? false,
+      devCreate: current?.devCreate ?? false,
+    }));
+    setRestoring(false);
+    setRestorePath(null);
+    setPassword("");
+    setDirectoryVersion((version) => version + 1);
+    setNotice(
+      restored.missingMedia > 0
+        ? `Bóveda restaurada, pero faltan ${restored.missingMedia} ${
+            restored.missingMedia === 1 ? "foto" : "fotos"
+          } en el paquete. Pedí una exportación completa desde el otro dispositivo.`
+        : `Bóveda restaurada: ${restored.summary.patients} ${
+            restored.summary.patients === 1 ? "paciente" : "pacientes"
+          }, ${restored.summary.sessions} ${
+            restored.summary.sessions === 1 ? "sesión" : "sesiones"
+          } y ${restored.mediaFiles} ${
+            restored.mediaFiles === 1 ? "archivo de medios" : "archivos de medios"
+          }.`,
+    );
+  }
+
+  async function exportVault() {
+    const today = new Date().toISOString().slice(0, 10);
+    const path = await run(() =>
+      save({
+        defaultPath: `fichio-ve-${today}.zip`,
+        filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
+      }),
+    );
+    if (!path) return;
+
+    const finalPath = path.toLowerCase().endsWith(".zip") ? path : `${path}.zip`;
+    const exported = await run(() =>
+      invoke<ExportSummary>("export_vault_zip", { path: finalPath }),
+    );
+    if (!exported) return;
+
+    const parts = [
+      `Bóveda exportada: ${exported.mediaCount} ${
+        exported.mediaCount === 1 ? "foto" : "fotos"
+      } (${formatBytes(exported.mediaBytes)}).`,
+    ];
+    if (exported.missingMedia > 0) {
+      parts.push(
+        `Faltan ${exported.missingMedia} ${
+          exported.missingMedia === 1 ? "foto local" : "fotos locales"
+        }; el paquete no las incluye.`,
+      );
+    }
+    if (!exported.exportedMarked) {
+      parts.push(
+        "No se pudo registrar qué fotos salieron; el próximo paquete incremental las incluirá de nuevo.",
+      );
+    }
+    setNotice(parts.join(" "));
+  }
+
+  function updateWord(index: number, value: string) {
+    setWords((current) =>
+      current.map((word, position) =>
+        position === index ? value.trim().toLowerCase() : word,
+      ),
+    );
+  }
+
+  function pastePhrase(event: ClipboardEvent<HTMLInputElement>) {
+    const parts = event.clipboardData
+      .getData("text")
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 12);
+
+    if (parts.length <= 1) return;
+
+    event.preventDefault();
+    const next = emptyWords();
+    parts.forEach((word, index) => {
+      next[index] = word;
+    });
+    setWords(next);
+  }
+
+  async function recoverVault() {
+    if (words.some((word) => !word.trim())) {
+      setError("Completá las 12 palabras.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError("Usá una contraseña de al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== newConfirmation) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+
+    const phrase = words.map((word) => word.trim()).join(" ");
+    const summary = await run(() =>
+      invoke<VaultSummary>("recover_vault", { phrase, newPassword }),
+    );
+    if (!summary) return;
+
+    setStatus((current) => ({
+      exists: true,
+      unlocked: true,
+      summary,
+      canCreate: current?.canCreate ?? false,
+      devCreate: current?.devCreate ?? false,
+    }));
+    setRecovering(false);
+    setWords(emptyWords());
+    setNewPassword("");
+    setNewConfirmation("");
+    setNotice(
+      summary.recoveredFromBackup
+        ? "Contraseña actualizada y bóveda restaurada desde el respaldo. La contraseña anterior ya no funciona."
+        : "Contraseña actualizada. La contraseña anterior ya no funciona.",
+    );
+  }
+
+  async function addFromFile() {
+    const paths = await run(() =>
+      open({
+        multiple: true,
+        directory: false,
+        filters: [{ name: "Imágenes", extensions: IMAGE_EXTENSIONS }],
+      }),
+    );
+    if (!paths) return;
+
+    const list = Array.isArray(paths) ? paths : [paths];
+    if (list.length === 0) return;
+
+    setPatientName("");
+    setPatientCode("");
+    setSaveMode("new");
+    setSelectedPatientId("");
+
+    const loaded = await run(async () => {
+      const entries: PendingPhoto[] = [];
+      const seen = new Set<string>();
+
+      try {
+        for (const path of list) {
+          const info = await invoke<MediaInfo>("ingest_file", { path });
+          if (seen.has(info.hash)) continue;
+          seen.add(info.hash);
+
+          const bytes = await invoke<ArrayBuffer>("read_thumbnail", {
+            hash: info.hash,
+          });
+          entries.push({
+            info,
+            url: URL.createObjectURL(
+              new Blob([bytes], { type: "image/webp" }),
+            ),
+          });
+        }
+      } catch (cause) {
+        entries.forEach((entry) => URL.revokeObjectURL(entry.url));
+        throw cause;
+      }
+
+      return entries;
+    });
+    if (!loaded) return;
+
+    if (loaded.length === 0) {
+      setError("No se agregó ninguna foto distinta.");
+      return;
+    }
+
+    replacePending(loaded);
+  }
+
+  async function savePhoto() {
+    if (pendingPhotos.length === 0) return;
+    if (saveMode === "existing") {
+      if (!selectedPatientId) {
+        setError("Elegí un paciente.");
+        return;
+      }
+    } else if (!patientName.trim()) {
+      setError("Ingresá el nombre del paciente.");
+      return;
+    }
+
+    const hashes = pendingPhotos.map((photo) => photo.info.hash);
+    const saved = await run(() =>
+      invoke<SavedPhoto>("save_photos_to_session", {
+        hashes,
+        patientId: saveMode === "existing" ? selectedPatientId : null,
+        patientName: saveMode === "new" ? patientName : "",
+        patientCode: saveMode === "new" ? patientCode : "",
+      }),
+    );
+    if (!saved) return;
+
+    setStatus((current) =>
+      current && current.summary
+        ? {
+            ...current,
+            summary: {
+              ...current.summary,
+              patients: saved.patients,
+              sessions: saved.sessions,
+            },
+          }
+        : current,
+    );
+    setDirectoryVersion((version) => version + 1);
+    clearPending();
+    setPatientName("");
+    setPatientCode("");
+    setSaveMode("new");
+    setSelectedPatientId("");
+    setNotice(
+      `${hashes.length} foto${
+        hashes.length === 1 ? "" : "s"
+      } guardada${hashes.length === 1 ? "" : "s"} en una sesión nueva de ${
+        saved.patientName
+      } (${saved.patientCode}).`,
+    );
+    void openPatient(saved.patientId);
+  }
+
+  async function openPatient(
+    patientId: string,
+    includeArchived = showArchived,
+  ) {
+    setBusy(true);
+    setError(null);
+    try {
+      const detail = await invoke<PatientDetail>("get_patient", {
+        patientId,
+        includeArchived,
+      });
+      setSelectedPatient(detail);
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openProfile() {
+    const value = await run(() =>
+      invoke<PractitionerProfile>("get_practitioner_profile"),
+    );
+    if (!value) return;
+
+    setProfile(value);
+    setProfileOpen(true);
+  }
+
+  async function saveProfile(next: PractitionerProfile): Promise<boolean> {
+    const saved = await run(() =>
+      invoke<PractitionerProfile>("update_practitioner_profile", {
+        fullName: next.fullName,
+        specialty: next.specialty,
+        licenseNumber: next.licenseNumber,
+      }),
+    );
+    if (!saved) return false;
+
+    setProfile(saved);
+    setNotice("Perfil profesional guardado.");
+    return true;
+  }
+
+  async function toggleArchive(sessionId: string, archived: boolean) {
+    const detail = await run(() =>
+      invoke<PatientDetail>("set_session_archived", {
+        sessionId,
+        archived,
+        includeArchived: showArchived,
+      }),
+    );
+    if (!detail) return;
+
+    setSelectedPatient(detail);
+    setDirectoryVersion((version) => version + 1);
+    setNotice(
+      archived
+        ? "Sesión archivada. Se conserva en el historial clínico."
+        : "Sesión desarchivada.",
+    );
+  }
+
+  async function addPhotosToSession(sessionId: string) {
+    const result = await run(async () => {
+      const paths = await open({
+        multiple: true,
+        directory: false,
+        filters: [{ name: "Imágenes", extensions: IMAGE_EXTENSIONS }],
+      });
+      if (!paths) return null;
+
+      const list = Array.isArray(paths) ? paths : [paths];
+      if (list.length === 0) return null;
+
+      const hashes: string[] = [];
+      for (const path of list) {
+        const info = await invoke<MediaInfo>("ingest_file", { path });
+        hashes.push(info.hash);
+      }
+
+      const detail = await invoke<PatientDetail>("add_photos_to_session", {
+        sessionId,
+        hashes,
+        includeArchived: showArchived,
+      });
+
+      return { detail, count: hashes.length };
+    });
+    if (!result) return;
+
+    setSelectedPatient(result.detail);
+    setDirectoryVersion((version) => version + 1);
+    setNotice(
+      `${result.count} foto${result.count === 1 ? "" : "s"} agregada${
+        result.count === 1 ? "" : "s"
+      } a la sesión.`,
+    );
+  }
+
+  async function addNote(sessionId: string, text: string): Promise<boolean> {
+    const saved = await run(() =>
+      invoke<NewRevision>("add_note_revision", { sessionId, text }),
+    );
+    if (!saved) return false;
+
+    setDirectoryVersion((version) => version + 1);
+    setNotice("Evolución guardada.");
+
+    if (selectedPatient) {
+      try {
+        const detail = await invoke<PatientDetail>("get_patient", {
+          patientId: saved.patientId,
+          includeArchived: showArchived,
+        });
+        setSelectedPatient(detail);
+      } catch (cause) {
+        setError(String(cause));
+      }
+    }
+
+    return true;
+  }
+
+  function confirmPhrase() {
+    setPhrase(null);
+    setNotice(
+      "La frase recupera la clave, no las fotos: para un respaldo completo necesitás una copia de la bóveda.",
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-6 py-10">
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+              <Shield className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">Fichio VE</h1>
+              <p className="text-sm text-zinc-400">Bóveda local cifrada</p>
+            </div>
+          </div>
+
+          {unlocked && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void exportVault()}
+                disabled={busy}
+                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                Exportar
+              </button>
+              <button
+                type="button"
+                onClick={() => void openProfile()}
+                disabled={busy}
+                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+              >
+                <UserRound className="h-4 w-4" />
+                Perfil
+              </button>
+              <button
+                type="button"
+                onClick={lockVault}
+                disabled={busy}
+                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+              >
+                <Lock className="h-4 w-4" />
+                Bloquear
+              </button>
+            </div>
+          )}
+        </header>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Cerrar error"
+              className="shrink-0 rounded-md p-1 text-red-300/70 transition hover:bg-red-900/40 hover:text-red-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-emerald-900/60 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200"
+          >
+            <Check className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Cerrar aviso"
+              className="shrink-0 rounded-md p-1 text-emerald-300/70 transition hover:bg-emerald-900/40 hover:text-emerald-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {status === null ? (
+          <p className="text-sm text-zinc-400">Cargando…</p>
+        ) : phrase ? (
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <h2 className="text-lg font-semibold">Guardá estas 12 palabras</h2>
+            <p className="mt-2 text-sm text-zinc-400">
+              Son la única forma de recuperar la clave si olvidás la contraseña.
+              Anotálas en papel, en orden y fuera del teléfono. La lista es la
+              estándar de BIP-39 (inglés).
+            </p>
+
+            <ol className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {phrase.split(/\s+/).map((word, index) => (
+                <li
+                  key={`${index}-${word}`}
+                  className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2"
+                >
+                  <span className="w-5 text-right text-xs text-zinc-500">
+                    {index + 1}
+                  </span>
+                  <span className="font-mono text-sm text-zinc-100">{word}</span>
+                </li>
+              ))}
+            </ol>
+
+            <p className="mt-4 text-xs text-zinc-500">
+              La frase recupera la clave, no las fotos. Para un respaldo completo
+              necesitás una copia de la bóveda.
+            </p>
+
+            <button
+              type="button"
+              onClick={confirmPhrase}
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400"
+            >
+              <Check className="h-4 w-4" />
+              Ya las guardé
+            </button>
+          </section>
+        ) : !unlocked ? (
+          restoring ? (
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                  <ArchiveRestore className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold">Restaurar bóveda</h2>
+                  <p className="mt-1 truncate font-mono text-xs text-zinc-500">
+                    {restorePath}
+                  </p>
+                </div>
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+                Ingresá la contraseña que usás en Android. El paquete se valida
+                antes de escribir nada: si la contraseña es incorrecta o el
+                archivo está dañado, no se toca el disco.
+              </p>
+
+              <form
+                className="mt-5 flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void restoreVault();
+                }}
+              >
+                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                  Contraseña de la bóveda
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.currentTarget.value)}
+                    autoComplete="current-password"
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    placeholder="••••••••"
+                  />
+                </label>
+
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                  >
+                    <ArchiveRestore className="h-4 w-4" />
+                    {busy ? "Restaurando…" : "Restaurar bóveda"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void startRestore()}
+                    disabled={busy}
+                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                  >
+                    Elegir otro
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelRestore}
+                    disabled={busy}
+                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            </section>
+          ) : !exists && !canCreate ? (
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                  <ArchiveRestore className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">Restaurar bóveda</h2>
+                  <p className="text-sm text-zinc-400">
+                    En escritorio la bóveda se crea en Android. Exportá un
+                    paquete completo desde el teléfono y restauralo acá.
+                  </p>
+                </div>
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+                Para un equipo nuevo hace falta un paquete <strong>full</strong>:
+                incluye las claves, la bóveda y las fotos. Después de restaurar,
+                la contraseña sigue siendo la que ya usás en Android.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => void startRestore()}
+                disabled={busy}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+              >
+                <ArchiveRestore className="h-4 w-4" />
+                {busy ? "Abriendo…" : "Elegir paquete .zip"}
+              </button>
+            </section>
+          ) : recovering ? (
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                  <Unlock className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">
+                    Recuperar con 12 palabras
+                  </h2>
+                  <p className="text-sm text-zinc-400">
+                    Ingresá la frase de respaldo y elegí una contraseña nueva. La
+                    anterior deja de funcionar; la bóveda y las fotos no se
+                    recifran.
+                  </p>
+                </div>
+              </div>
+
+              <datalist id="bip39-words">
+                {wordlist.map((word) => (
+                  <option key={word} value={word} />
+                ))}
+              </datalist>
+
+              <form
+                className="mt-5 flex flex-col gap-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void recoverVault();
+                }}
+              >
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {words.map((word, index) => (
+                    <label
+                      key={index}
+                      className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 py-1.5"
+                    >
+                      <span className="w-5 text-right text-xs text-zinc-500">
+                        {index + 1}
+                      </span>
+                      <input
+                        value={word}
+                        onChange={(event) =>
+                          updateWord(index, event.currentTarget.value)
+                        }
+                        onPaste={pastePhrase}
+                        list="bip39-words"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        aria-label={`Palabra ${index + 1}`}
+                        className="w-full bg-transparent font-mono text-sm text-zinc-100 outline-none"
+                        placeholder="palabra"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                <p className="text-xs text-zinc-500">
+                  Podés pegar la frase completa en cualquiera de los campos.
+                </p>
+
+                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                  Nueva contraseña
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.currentTarget.value)}
+                    autoComplete="new-password"
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    placeholder="••••••••"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                  Repetir nueva contraseña
+                  <input
+                    type="password"
+                    value={newConfirmation}
+                    onChange={(event) =>
+                      setNewConfirmation(event.currentTarget.value)
+                    }
+                    autoComplete="new-password"
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    placeholder="••••••••"
+                  />
+                </label>
+
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                  >
+                    {busy ? "Recuperando…" : "Recuperar y cambiar contraseña"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelRecovery}
+                    disabled={busy}
+                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                  >
+                    Volver
+                  </button>
+                </div>
+              </form>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                  {exists ? (
+                    <Unlock className="h-5 w-5" />
+                  ) : (
+                    <Lock className="h-5 w-5" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">
+                    {exists ? "Abrir bóveda" : "Crear bóveda"}
+                  </h2>
+                  <p className="text-sm text-zinc-400">
+                    {exists
+                      ? "Ingresá tu contraseña para desbloquear los datos."
+                      : "Todo se cifra en este dispositivo. No hay servidores ni cuentas."}
+                  </p>
+                </div>
+              </div>
+
+              <form
+                className="mt-5 flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (exists) {
+                    void unlockVault();
+                  } else {
+                    void createVault();
+                  }
+                }}
+              >
+                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                  Contraseña
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.currentTarget.value)}
+                    autoComplete={exists ? "current-password" : "new-password"}
+                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    placeholder="••••••••"
+                  />
+                </label>
+
+                {!exists && (
+                  <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                    Repetir contraseña
+                    <input
+                      type="password"
+                      value={confirmation}
+                      onChange={(event) =>
+                        setConfirmation(event.currentTarget.value)
+                      }
+                      autoComplete="new-password"
+                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                      placeholder="••••••••"
+                    />
+                  </label>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  {busy
+                    ? "Procesando…"
+                    : exists
+                      ? "Abrir bóveda"
+                      : "Crear bóveda"}
+                </button>
+              </form>
+
+              {!exists && (
+                <button
+                  type="button"
+                  onClick={() => void startRestore()}
+                  disabled={busy}
+                  className="mt-4 inline-flex items-center gap-2 text-sm text-emerald-400 transition hover:text-emerald-300 disabled:opacity-50"
+                >
+                  <ArchiveRestore className="h-4 w-4" />
+                  Restaurar desde un paquete .zip
+                </button>
+              )}
+
+              {!exists && devCreate && (
+                <p className="mt-3 text-xs text-amber-400/80">
+                  Build de desarrollo: la creación en escritorio está habilitada
+                  solo para pruebas.
+                </p>
+              )}
+
+              {exists && (
+                <button
+                  type="button"
+                  onClick={startRecovery}
+                  className="mt-4 text-sm text-emerald-400 transition hover:text-emerald-300"
+                >
+                  ¿Olvidaste la contraseña? Recuperar con 12 palabras
+                </button>
+              )}
+            </section>
+          )
+        ) : profileOpen && profile ? (
+          <PractitionerProfileView
+            profile={profile}
+            busy={busy}
+            onBack={() => setProfileOpen(false)}
+            onSave={saveProfile}
+          />
+        ) : selectedPatient ? (
+          <PatientDetailView
+            detail={selectedPatient}
+            busy={busy}
+            showArchived={showArchived}
+            onBack={() => setSelectedPatient(null)}
+            onToggleArchived={(value) => {
+              setShowArchived(value);
+              void openPatient(selectedPatient.patient.id, value);
+            }}
+            onToggleArchive={toggleArchive}
+            onAddNote={addNote}
+            onAddPhotos={addPhotosToSession}
+          />
+        ) : (
+          <section className="flex flex-col gap-4">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold">Pacientes</h2>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    {summary
+                      ? `${summary.patients} pacientes · ${summary.sessions} sesiones`
+                      : "Directorio"}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addFromFile}
+                  disabled={busy}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  <Upload className="h-4 w-4" />
+                  {busy ? "Procesando…" : "Agregar desde archivo"}
+                </button>
+              </div>
+
+              <input
+                value={patientQuery}
+                onChange={(event) => setPatientQuery(event.currentTarget.value)}
+                placeholder="Buscar por nombre, código, ID o etiqueta"
+                className="mt-4 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none transition focus:border-emerald-500/60"
+              />
+
+              <p className="mt-3 text-xs text-zinc-500">
+                Se abre el selector del sistema. La foto se procesa y se guarda
+                cifrada; el original no se conserva.
+              </p>
+            </div>
+
+            {pendingPhotos.length > 0 && (
+              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+                <div className="flex flex-col gap-5">
+                  <div>
+                    <p className="text-sm text-zinc-300">
+                      {pendingPhotos.length}{" "}
+                      {pendingPhotos.length === 1
+                        ? "foto lista"
+                        : "fotos listas"}{" "}
+                      para una sola sesión
+                    </p>
+                    <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {pendingPhotos.map(({ info, url }) => (
+                        <figure key={info.hash} className="min-w-0">
+                          <img
+                            src={url}
+                            alt="Miniatura de la foto agregada"
+                            className="h-24 w-full rounded-lg bg-zinc-950 object-cover"
+                          />
+                          <figcaption className="mt-1 truncate text-[10px] text-zinc-600">
+                            {info.width}×{info.height}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-xs text-zinc-500">
+                      Se procesan y guardan cifradas; los originales no se
+                      conservan.
+                    </p>
+                  </div>
+
+                  <form
+                    className="flex flex-col gap-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void savePhoto();
+                    }}
+                  >
+                    <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                      Asignar a
+                      <select
+                        value={saveMode}
+                        onChange={(event) => {
+                          setSaveMode(
+                            event.currentTarget.value as "new" | "existing",
+                          );
+                          setSelectedPatientId("");
+                        }}
+                        className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                      >
+                        <option value="new">Paciente nuevo</option>
+                        <option value="existing" disabled={patients.length === 0}>
+                          Paciente existente
+                        </option>
+                      </select>
+                    </label>
+
+                    {saveMode === "existing" ? (
+                      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                        Paciente
+                        <select
+                          value={selectedPatientId}
+                          onChange={(event) =>
+                            setSelectedPatientId(event.currentTarget.value)
+                          }
+                          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                        >
+                          <option value="">Elegí un paciente</option>
+                          {patients.map((patient) => (
+                            <option key={patient.id} value={patient.id}>
+                              {patient.fullName || patient.code} ({patient.code})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                          Nombre del paciente
+                          <input
+                            value={patientName}
+                            onChange={(event) =>
+                              setPatientName(event.currentTarget.value)
+                            }
+                            autoComplete="off"
+                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                            placeholder="Ana Gómez"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                          Código (opcional)
+                          <input
+                            value={patientCode}
+                            onChange={(event) =>
+                              setPatientCode(event.currentTarget.value)
+                            }
+                            autoComplete="off"
+                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                            placeholder="PAC-#### (automático)"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                    >
+                      <Check className="h-4 w-4" />
+                      {busy
+                        ? "Guardando…"
+                        : `Guardar ${pendingPhotos.length} ${
+                            pendingPhotos.length === 1 ? "foto" : "fotos"
+                          } en la bóveda`}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2">
+              {patients.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-6 py-10 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+                    <Users className="h-6 w-6" />
+                  </div>
+                  <p className="text-sm text-zinc-400">
+                    {patientQuery.trim()
+                      ? "No hay pacientes que coincidan con la búsqueda."
+                      : "Todavía no hay pacientes. Agregá una foto para crear el primero."}
+                  </p>
+                </div>
+              ) : (
+                patients.map((patient) => (
+                  <button
+                    key={patient.id}
+                    type="button"
+                    onClick={() => void openPatient(patient.id)}
+                    disabled={busy}
+                    className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-5 py-4 text-left transition hover:border-zinc-700 disabled:opacity-60"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-zinc-100">
+                        {patient.fullName || patient.code}
+                      </div>
+                      <div className="mt-1 text-xs text-zinc-500">
+                        {patient.code} · {patient.sessions}{" "}
+                        {patient.sessions === 1 ? "sesión" : "sesiones"} ·{" "}
+                        {patient.photos}{" "}
+                        {patient.photos === 1 ? "foto" : "fotos"}
+                      </div>
+                      {patient.tags.length > 0 && (
+                        <div className="mt-1 truncate text-[11px] text-zinc-600">
+                          {patient.tags.join(" · ")}
+                        </div>
+                      )}
+                    </div>
+                    <div className="shrink-0 text-right text-xs text-zinc-500">
+                      {patient.lastSessionAt
+                        ? formatDate(patient.lastSessionAt)
+                        : "Sin sesiones"}
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </section>
+        )}
+        <footer className="mt-auto text-xs leading-relaxed text-zinc-600">
+          Los datos no salen del dispositivo. La contraseña y la frase de 12
+          palabras no reemplazan una copia de la bóveda.
+        </footer>
+      </div>
+    </main>
+  );
+}
+
+export default App;

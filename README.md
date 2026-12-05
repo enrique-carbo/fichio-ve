@@ -1,0 +1,103 @@
+# Fichio VE 🩺🔒
+
+**Fichio VE** (*Visual Evolution*) documenta la evolución visual de pacientes con fotografías
+clínicas, sin que esas fotos se mezclen con el carrete del teléfono.
+
+La bóveda se cifra en el dispositivo. No hay servidores, cuentas ni sincronización con nubes de
+terceros: los datos viajan en un paquete `.zip` cifrado que el profesional guarda donde quiera.
+
+> Proyecto en desarrollo. La documentación es el contrato: ver [`docs/`](docs/).
+
+---
+
+## Roles
+
+| Plataforma | Rol | Qué hace |
+| :--- | :--- | :--- |
+| **Android** | Dispositivo de entrada | Captura, asigna fotos, archiva y sincroniza |
+| **Escritorio** | Base persistente | Restaura la bóveda, organiza, compara y genera informes |
+
+- La bóveda se crea **solo en Android** en producción.
+- El escritorio se empareja restaurando un paquete `.zip` completo.
+- Los informes se generan **solo en escritorio**.
+- Las imágenes **nunca se liberan en escritorio**.
+
+---
+
+## Estado actual
+
+Implementado:
+
+- Núcleo criptográfico: AES-256-GCM, DEK/KEK, Argon2id y recuperación BIP-39.
+- Bóveda cifrada con escritura atómica y respaldo `.bak`.
+- Ingesta de imágenes con EXIF, corrección de orientación, WebP 2048/320 y SHA-256.
+- Directorio de pacientes, expediente y asignación de fotos.
+- Sesiones con varias fotos, miniaturas y visor de la foto clínica.
+- Evolución clínica *append-only* con historial visible.
+- Archivado reversible y filtro “Mostrar archivados”.
+- Perfil profesional para encabezar informes.
+- Exportación `.zip` `full` y restauración en un equipo sin bóveda.
+
+Pendiente:
+
+- Paquete incremental `.zip` y merge entre dispositivos.
+- Comparador antes/después y *ghost overlay*.
+- Informes `.pdf` y `.md`.
+- Captura con cámara en Android.
+- Mantenimiento y uso de disco.
+
+---
+
+## Stack
+
+- **Runtime:** Tauri v2 (Rust)
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4 y Lucide
+- **Criptografía:** `aes-gcm`, `argon2`, `bip39`, `sha2`, `zeroize`
+- **Medios:** `image`, `webp`, `sha2`
+- **Empaquetado:** `zip`
+
+---
+
+## Desarrollo
+
+Requisitos: Node.js, pnpm, Rust y las dependencias de Tauri v2.
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+Comandos de verificación:
+
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --lib --tests
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+pnpm tsc --noEmit
+pnpm build
+```
+
+---
+
+## Documentación
+
+- [`docs/README.md`](docs/README.md) — presentación, características y roadmap.
+- [`docs/PLAN.md`](docs/PLAN.md) — fases y estado del proyecto.
+- [`docs/SKILL.md`](docs/SKILL.md) — arquitectura e invariantes de implementación.
+- [`docs/DATA-FORMAT.md`](docs/DATA-FORMAT.md) — formato de bytes y esquema de la bóveda.
+- [`docs/DESIGN.md`](docs/DESIGN.md) — vistas, flujos y estados de UI.
+- [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) — qué protege y qué no.
+- [`docs/TESTING.md`](docs/TESTING.md) — contrato de pruebas.
+- [`docs/adr/`](docs/adr/) — decisiones de arquitectura.
+- [`AGENTS.md`](AGENTS.md) — guía de trabajo para desarrollo asistido.
+
+---
+
+## Privacidad
+
+Los datos de pacientes no salen del dispositivo sin una acción explícita del profesional. Los
+paquetes `.zip` contienen la bóveda cifrada. Los informes exportados salen sin cifrar y la app lo
+advierte antes de generarlos.
+
+La app facilita el cumplimiento de buenas prácticas de custodia y cifrado, pero **no declara
+cumplimiento legal por sí sola**.
