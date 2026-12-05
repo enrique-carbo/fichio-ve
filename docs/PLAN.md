@@ -217,7 +217,8 @@ no entra en el binario de Android.
 
 Biometría con Android Keystore · log de auditoría cifrado · **modo de calidad de captura con la
 cámara del sistema** (ADR 0007 §3) · sync P2P por Wi-Fi/QR · resolución completa de conflictos de
-nota en UI.
+nota en UI · **plantillas de informe editables por especialidad** (dermatología general,
+dermoscopía, tricoscopía), con clonado de plantillas base, catálogo cifrado y vista previa.
 
 ---
 
