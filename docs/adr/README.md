@@ -17,6 +17,7 @@ nuevo que la reemplaza y se actualiza su estado.
 | [0009](0009-retencion-y-borrado.md) | Retención: archivar sin destruir; fotos liberables solo en Android | Aceptada |
 | [0010](0010-ingesta-captura-y-archivo.md) | Ingesta: captura en vivo y selector nativo, una sola tubería | Aceptada |
 | [0011](0011-presupuesto-almacenamiento.md) | Presupuesto y calidad: 2048 px q88, techo de 2 GB en el teléfono | Aceptada |
+| [0012](0012-gestor-informes-escritorio.md) | Gestor de informes separado, solo escritorio, con base cifrada y respaldo propios | Propuesta |
 
 Estados posibles: **Propuesta** · **Aceptada** · **Reemplazada parcialmente por NNNN** ·
 **Reemplazada por NNNN** · **Descartada**.
