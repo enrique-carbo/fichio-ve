@@ -20,6 +20,9 @@ dist-ssr
 # Android / Gradle
 .kotlin/
 
+# Versión generada por el workflow de pre-release
+tauri.pre.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

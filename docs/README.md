@@ -125,6 +125,9 @@ pnpm tauri android dev
 # Firma release: ver ANDROID-SIGNING.md
 # (.github/workflows/android-release.yml, solo manual).
 
+# Pre-release Android + Linux + Windows: ver PRE-RELEASE.md
+# (.github/workflows/pre-release.yml, solo manual).
+
 # Verificaciones
 cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tsc --noEmit

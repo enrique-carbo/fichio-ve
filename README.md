@@ -86,6 +86,9 @@ El APK de debug también se compila en GitHub Actions
 La firma release se configura con una keystore local o con secretos de GitHub; ver
 [`docs/ANDROID-SIGNING.md`](docs/ANDROID-SIGNING.md).
 
+Los pre-releases de Android, Linux y Windows se generan con el workflow manual
+**Pre-release draft**; ver [`docs/PRE-RELEASE.md`](docs/PRE-RELEASE.md).
+
 Comandos de verificación:
 
 ```bash
