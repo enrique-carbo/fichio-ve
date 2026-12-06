@@ -95,6 +95,8 @@ v1.0 sale con el selector nativo (ADR 0010) y la captura pasa a v1.1.
   - Si falla el criterio 1, 4 o 9, la opción se descarta aunque el resto pase.
 - [ ] Medir Argon2id `m=64 MiB, t=3, p=1` en el dispositivo Android más lento del objetivo.
       Si supera ~1 s, bajar `m` y dejar registrado el valor final en ADR 0001.
+      - [x] Ajuste inicial para Android: `m=32 MiB, t=2, p=1` (ADR 0015). Falta medirlo en el
+            teléfono objetivo.
 - [ ] Verificar que el WebView de Android renderiza el comparador a 60 fps con dos imágenes
       de 2048 px (riesgo de memoria y de `ObjectURL`).
 - [ ] Validar el *crate* `printpdf` con acentos, ñ y JPEG/WebP embebido (decisión menor en §2.1).
@@ -141,10 +143,9 @@ existe la restauración (ADR 0008). El ciclo completo está cubierto por `tests/
 - [ ] Ingesta por IPC binario desde dos fuentes (captura y selector nativo), con límites de tamaño
       y de megapíxeles (ADR 0010). Una sola función, dos llamadores.
       - [x] Escritorio: `InvokeBody::Raw` y selector nativo por ruta.
+      - [x] Android: selector nativo por ruta/`content://`, resuelto con `tauri-plugin-fs`.
       - [x] Android: captura en vivo reducida a 2048 px y transportada como base64 acotado
             (ADR 0013).
-      - [ ] Android: selector nativo por ruta/`content://`; el diálogo devuelve una URI, no una
-            ruta del sistema de archivos.
 - [x] Orientación EXIF aplicada, metadatos descartados, color forzado a RGB8.
 - [x] WebP clínico 2048 q88 + miniatura 320 q70, hash SHA-256, deduplicación.
 - [x] Verificación de hash al descifrar (integridad + direccionamiento por contenido).

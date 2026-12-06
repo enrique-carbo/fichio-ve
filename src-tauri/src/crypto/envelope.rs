@@ -51,6 +51,21 @@ impl Default for KdfConfig {
     }
 }
 
+impl KdfConfig {
+    /// Costo reducido para crear bóvedas nuevas en Android.
+    ///
+    /// El escritorio mantiene 64 MiB × 3. En un teléfono de gama media el costo completo hace
+    /// que crear o recuperar la bóveda tarde varios segundos; 32 MiB × 2 sigue estando dentro
+    /// del rango aceptado por el formato y reduce el trabajo a la mitad.
+    pub fn mobile() -> Self {
+        Self {
+            m_cost: 32_768,
+            t_cost: 2,
+            p_cost: 1,
+        }
+    }
+}
+
 /// Resultado de crear una bóveda nueva: la DEK, sus dos envolturas y la frase de recuperación.
 ///
 /// No implementa `Debug` a propósito: imprimiría la frase.
@@ -266,6 +281,22 @@ mod tests {
             t_cost: 1,
             p_cost: 1,
         }
+    }
+
+    #[test]
+    fn el_costo_movil_es_menor_y_sigue_siendo_valido() {
+        let mobile = KdfConfig::mobile();
+        assert!(mobile.m_cost < KdfConfig::default().m_cost);
+        assert!(mobile.t_cost < KdfConfig::default().t_cost);
+        assert!(
+            KdfParams::argon2id(
+                mobile.m_cost,
+                mobile.t_cost,
+                mobile.p_cost,
+                [0x11; SALT_LEN]
+            )
+            .is_ok()
+        );
     }
 
     fn create() -> VaultKeys {

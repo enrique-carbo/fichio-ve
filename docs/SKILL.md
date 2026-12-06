@@ -42,7 +42,8 @@ Detalle de formato, cabecera y AAD: `DATA-FORMAT.md`. Reglas:
 4. **Normalización NFC** de la contraseña antes de derivar. Sin esto, una contraseña con acentos
    puede no abrir en otro teclado y el error es indistinguible de una clave incorrecta.
 5. **Parámetros KDF leídos de la cabecera**, nunca de constantes del código. Los valores por
-   defecto son `m = 64 MiB`, `t = 3`, `p = 1`; se confirman midiendo en Android de gama baja.
+   defecto son `m = 64 MiB`, `t = 3`, `p = 1`; en Android las bóvedas nuevas usan
+   `m = 32 MiB`, `t = 2`, `p = 1` (ADR 0015). Se confirman midiendo en Android de gama baja.
 6. **`Zeroize` en todas las copias** de material de clave, no solo en el `State`. Una DEK clonada
    para una operación deja una copia viva si no se envuelve.
 7. **Escritura atómica:** temporal en el mismo directorio, `fsync`, `rename`. Nunca escritura
@@ -58,9 +59,9 @@ Orden obligatorio, sin excepciones:
 
 1. Recibir bytes por IPC binario en escritorio (`InvokeBody::Raw`). El **selector nativo** entrega
    una ruta y el backend lee el archivo: no hay copia en el WebView ni temporal de wry. En Android,
-   Tauri no soporta `InvokeBody::Raw`; el selector nativo es el camino de v1.0 y la transferencia
-   de la captura en vivo necesita un ADR. **Nunca base64** en el camino general: si Android no
-   ofrece otra vía para la captura, la excepción se declara en un ADR, no se cuela como detalle.
+   el selector devuelve un `content://` y se resuelve con `tauri-plugin-fs`; la captura en vivo usa
+   base64 acotado (ADR 0013). **Nunca base64** en el camino general: la excepción de captura está
+   declarada en su ADR.
 2. Rechazar entradas > 40 MB o > 50 MP.
 3. Decodificar.
 4. **Aplicar orientación EXIF** (1-8) sobre los píxeles.

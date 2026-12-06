@@ -5,12 +5,15 @@ pub mod sync;
 pub mod vault;
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions as FsOpenOptions};
 use zeroize::Zeroizing;
 
 use base64::Engine as _;
@@ -153,6 +156,15 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// En Android el costo completo de Argon2id es demasiado alto para gama media.
+fn new_vault_kdf() -> KdfConfig {
+    if cfg!(target_os = "android") {
+        KdfConfig::mobile()
+    } else {
+        KdfConfig::default()
+    }
 }
 
 struct VaultPaths {
@@ -335,7 +347,7 @@ async fn create_vault(
 
     let result =
         tauri::async_runtime::spawn_blocking(move || -> Result<(VaultKeys, VaultData), String> {
-            let keys = create_vault_keys(password.as_str(), KdfConfig::default())
+            let keys = create_vault_keys(password.as_str(), new_vault_kdf())
                 .map_err(|err| err.to_string())?;
 
             let vault = VaultData::new(PractitionerProfile {
@@ -457,7 +469,7 @@ async fn recover_vault(
             &vault_path,
             phrase.as_str(),
             new_password.as_str(),
-            KdfConfig::default(),
+            new_vault_kdf(),
         )
         .map_err(|err| err.to_string())
     })
@@ -477,17 +489,38 @@ async fn recover_vault(
 }
 
 #[tauri::command]
-async fn ingest_file(path: String, state: State<'_, AppState>) -> Result<MediaInfo, String> {
+async fn ingest_file(
+    path: String,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<MediaInfo, String> {
     let (dek, dir) = unlocked_snapshot(&state)?;
 
     tauri::async_runtime::spawn_blocking(move || -> Result<MediaInfo, String> {
-        let metadata = fs::metadata(&path).map_err(|err| err.to_string())?;
-        if metadata.len() > MAX_INPUT_BYTES as u64 {
+        // En Android el selector devuelve `content://...`, no una ruta del filesystem. El plugin
+        // oficial de fs resuelve ambos casos sin dejar temporales en claro.
+        let file_path = FilePath::from_str(&path).map_err(|_| "ruta inválida".to_string())?;
+        let mut options = FsOpenOptions::new();
+        options.read(true);
+
+        let mut file = app
+            .fs()
+            .open(file_path, options)
+            .map_err(|err| format!("no se pudo abrir la imagen: {err}"))?;
+
+        let length = file
+            .metadata()
+            .map_err(|err| format!("no se pudo leer la imagen: {err}"))?
+            .len();
+        if length > MAX_INPUT_BYTES as u64 {
             return Err("la imagen supera el límite de 40 MB".to_string());
         }
 
         // El archivo se lee, se procesa y se descarta; la ruta no se persiste.
-        let bytes = Zeroizing::new(fs::read(&path).map_err(|err| err.to_string())?);
+        let mut bytes = Vec::with_capacity(length as usize);
+        file.read_to_end(&mut bytes)
+            .map_err(|err| format!("no se pudo leer la imagen: {err}"))?;
+        let bytes = Zeroizing::new(bytes);
         ingest_loaded(&bytes, &dek, &dir)
     })
     .await
@@ -1017,6 +1050,7 @@ async fn set_session_archived(
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             vault_status,

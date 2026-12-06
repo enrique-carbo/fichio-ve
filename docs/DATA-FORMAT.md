@@ -94,7 +94,8 @@ KEK           = Argon2id(NFC(contraseña), salt, m, t, p, out = 32)
 KEK_recovery  = Argon2id(BIP39_seed(frase, ""), salt, m, t, p, out = 32)
 ```
 
-Por defecto `m = 65536` KiB (64 MiB), `t = 3`, `p = 1`. Los valores reales se leen de la cabecera.
+Por defecto `m = 65536` KiB (64 MiB), `t = 3`, `p = 1`. En Android, las bóvedas nuevas usan
+`m = 32768` KiB (32 MiB), `t = 2`, `p = 1` (ADR 0015). Los valores reales se leen de la cabecera.
 La versión de Argon2 es la **19 (0x13)**, fija para `kdf_id = 1`: no hay byte de versión de KDF, y
 un cambio de versión exigiría un `kdf_id` nuevo.
 

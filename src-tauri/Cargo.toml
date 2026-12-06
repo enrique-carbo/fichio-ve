@@ -34,6 +34,7 @@ webp = { version = "0.3", default-features = false }
 zeroize = { version = "1", features = ["derive"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 base64 = "0.22"
+tauri-plugin-fs = "2"
 
 [dev-dependencies]
 tempfile = "3"

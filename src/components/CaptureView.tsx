@@ -90,8 +90,9 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
             ...(deviceId
               ? { deviceId: { exact: deviceId } }
               : { facingMode: { ideal: "environment" } }),
-            width: { ideal: 4096 },
-            height: { ideal: 4096 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            frameRate: { ideal: 30 },
           },
         });
 
@@ -191,7 +192,7 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
 
   function drawFrame(source: CanvasImageSource, width: number, height: number) {
     const canvas = canvasRef.current;
-    if (!canvas) return null;
+    if (!canvas || width <= 0 || height <= 0) return null;
 
     const angle = ((screen.orientation?.angle ?? 0) % 360 + 360) % 360;
     const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
@@ -351,6 +352,7 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-zinc-100">
+      <canvas ref={canvasRef} className="hidden" />
       <header className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-2">
           <Camera className="h-5 w-5 text-emerald-400" />
