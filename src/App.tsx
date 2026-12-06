@@ -826,6 +826,38 @@ function App() {
     return true;
   }
 
+  async function resolveConflict(
+    sessionId: string,
+    revisionId: string,
+  ): Promise<boolean> {
+    const saved = await run(() =>
+      invoke<NewRevision>("resolve_note_conflict", {
+        sessionId,
+        chosenRevisionId: revisionId,
+      }),
+    );
+    if (!saved) return false;
+
+    setDirectoryVersion((version) => version + 1);
+    setNotice(
+      "Conflicto resuelto. Se agregó una revisión nueva; las anteriores se conservan.",
+    );
+
+    if (selectedPatient) {
+      try {
+        const detail = await invoke<PatientDetail>("get_patient", {
+          patientId: saved.patientId,
+          includeArchived: showArchived,
+        });
+        setSelectedPatient(detail);
+      } catch (cause) {
+        setError(String(cause));
+      }
+    }
+
+    return true;
+  }
+
   function confirmPhrase() {
     setPhrase(null);
     setNotice(
@@ -1310,6 +1342,7 @@ function App() {
             onToggleArchive={toggleArchive}
             onAddNote={addNote}
             onAddPhotos={addPhotosToSession}
+            onResolveConflict={resolveConflict}
             onCapturePhotos={
               status?.android ? startSessionCapture : undefined
             }

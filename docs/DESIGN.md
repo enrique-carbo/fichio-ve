@@ -224,6 +224,8 @@ análisis; es donde se toma la foto.
 - Expediente: cabecera con nombre, `code`, `externalId`, interruptor **Modo Privacidad**.
 - Línea de tiempo con fecha, estado de la nota (vigente / *editada* / **conflicto**), adjuntos y
   marcador de imagen liberada si la miniatura existe sin el original.
+- En conflicto, se muestran las versiones enfrentadas y se puede **elegir una**. La elección crea
+  una revisión de merge con `mergedFrom`; las anteriores se conservan.
 - Tocar una miniatura abre la foto clínica a tamaño completo; la ruta del original no se guarda.
 - Filtro **"Mostrar archivados"** con marca visual.
 
@@ -251,7 +253,8 @@ análisis; es donde se toma la foto.
 - **Importar paquete** desde el directorio: aplica el merge sobre la bóveda abierta y reporta
   pacientes, sesiones, revisiones, fotos, conflictos y medios faltantes.
 - Una sesión con dos revisiones que comparten `parentId` muestra el badge **Conflicto**; ambas
-  versiones quedan visibles en el historial.
+  versiones quedan visibles y el usuario puede elegir una. La elección agrega una revisión de
+  merge; no se borra ninguna versión anterior.
 - El `.zip` contiene la bóveda cifrada; la UI aclara que hay que guardarlo en un lugar seguro.
 - Si faltan fotos liberadas, avisar antes de exportar: *"Faltan N fotos liberadas en el teléfono.
   Este paquete no las incluye."*

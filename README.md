@@ -37,6 +37,7 @@ Implementado:
 - Archivado reversible y filtro “Mostrar archivados”.
 - Perfil profesional para encabezar informes.
 - Exportación `.zip` `full` e `inc`, restauración en un equipo nuevo y merge entre dispositivos.
+- Resolución de conflictos de evolución en la UI, eligiendo una versión y conservando el historial.
 
 Pendiente:
 

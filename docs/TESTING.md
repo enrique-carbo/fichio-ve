@@ -106,6 +106,7 @@ en `src-tauri/tests/vectors/`. Nunca se inventan acá.
 | 4.21 | Bifurcación | Dos revisiones con el mismo `parentId` se conservan y se marca la sesión con conflicto |
 | 4.22 | Paquete ajeno | Un paquete de otra DEK se rechaza antes de escribir `vault.enc` |
 | 4.23 | Medios faltantes | El merge se aplica igual y reporta cuántas fotos faltan |
+| 4.24 | Resolución de conflicto | Elegir una versión agrega una revisión de merge con `mergedFrom`; no borra originales y el conflicto desaparece |
 
 Las pruebas 4.1 a 4.5 se escriben como **propiedades** (generación aleatoria de historiales), no
 como casos fijos.

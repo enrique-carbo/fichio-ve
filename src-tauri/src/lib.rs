@@ -121,9 +121,17 @@ struct AttachmentSummary {
 #[serde(rename_all = "camelCase")]
 struct RevisionSummary {
     id: String,
+    parent_id: Option<String>,
     created_at: i64,
     text: String,
     is_current: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ConflictSummary {
+    parent_id: Option<String>,
+    revision_ids: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -135,6 +143,7 @@ struct SessionSummary {
     deleted: bool,
     note: Option<String>,
     revisions: Vec<RevisionSummary>,
+    conflicts: Vec<ConflictSummary>,
     attachments: Vec<AttachmentSummary>,
     conflict: bool,
 }
@@ -698,11 +707,21 @@ fn build_patient_detail(
             .into_iter()
             .map(|revision| RevisionSummary {
                 id: revision.id.clone(),
+                parent_id: revision.parent_id.clone(),
                 created_at: revision.created_at,
                 text: revision.text.clone(),
                 is_current: Some(revision.id.as_str()) == current_id,
             })
             .collect();
+
+        let conflicts = session
+            .conflicts()
+            .into_iter()
+            .map(|group| ConflictSummary {
+                parent_id: group[0].parent_id.clone(),
+                revision_ids: group.iter().map(|revision| revision.id.clone()).collect(),
+            })
+            .collect::<Vec<_>>();
 
         summaries.push(SessionSummary {
             id: session.id.clone(),
@@ -711,6 +730,7 @@ fn build_patient_detail(
             deleted: session.deleted,
             note: current_note(session),
             revisions,
+            conflicts,
             attachments,
             conflict: session.has_conflict(),
         });
@@ -987,6 +1007,46 @@ async fn add_note_revision(
     Ok(saved)
 }
 
+/// Resuelve un conflicto eligiendo una revisión y agregando una revisión de merge.
+#[tauri::command]
+async fn resolve_note_conflict(
+    session_id: String,
+    chosen_revision_id: String,
+    state: State<'_, AppState>,
+) -> Result<NewRevision, String> {
+    let (dek, dir, vault) = unlocked_vault_snapshot(&state)?;
+    let device_id = vault.device_id.clone();
+
+    let result = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(VaultData, NewRevision), String> {
+            let (next, saved) = crate::vault::resolve_note_conflict(
+                &vault,
+                &session_id,
+                &chosen_revision_id,
+                &device_id,
+                now_ms(),
+            )
+            .map_err(|err| err.to_string())?;
+
+            write_vault_file(&dir.join("vault.enc"), &dek, &next).map_err(|err| err.to_string())?;
+
+            Ok((next, saved))
+        },
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+
+    let (vault, saved) = result?;
+    {
+        let mut guard = state.unlocked.lock().map_err(|_| state_error())?;
+        if let Some(unlocked) = guard.as_mut() {
+            unlocked.vault = vault;
+        }
+    }
+
+    Ok(saved)
+}
+
 /// Agrega una o más fotos ya ingeridas a una sesión existente.
 #[tauri::command]
 async fn add_photos_to_session(
@@ -1110,6 +1170,7 @@ pub fn run() {
             read_clinical,
             save_photos_to_session,
             add_note_revision,
+            resolve_note_conflict,
             set_session_archived,
             add_photos_to_session
         ])
@@ -1225,6 +1286,8 @@ mod tests {
         let detail =
             build_patient_detail(&vault, &dek, dir.path(), &patient_id, false).expect("detalle");
         assert!(detail.sessions[0].conflict);
+        assert_eq!(detail.sessions[0].conflicts.len(), 1);
+        assert_eq!(detail.sessions[0].conflicts[0].revision_ids.len(), 2);
     }
 
     #[test]

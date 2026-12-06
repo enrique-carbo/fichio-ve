@@ -19,6 +19,7 @@ type SessionCardProps = {
   onAddNote: (sessionId: string, text: string) => Promise<boolean>;
   onAddPhotos: (sessionId: string) => Promise<void>;
   onCapturePhotos?: (sessionId: string) => void;
+  onResolveConflict: (sessionId: string, revisionId: string) => Promise<boolean>;
   onToggleArchive: (sessionId: string, archived: boolean) => Promise<void>;
 };
 
@@ -28,6 +29,7 @@ export function SessionCard({
   onAddNote,
   onAddPhotos,
   onCapturePhotos,
+  onResolveConflict,
   onToggleArchive,
 }: SessionCardProps) {
   const [draft, setDraft] = useState("");
@@ -37,6 +39,9 @@ export function SessionCard({
   );
   const disabled = busy || saving;
   const history = session.revisions.filter((revision) => !revision.isCurrent);
+  const revisionsById = new Map(
+    session.revisions.map((revision) => [revision.id, revision]),
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,6 +119,62 @@ export function SessionCard({
         </div>
       ) : (
         <p className="mt-3 text-sm text-zinc-600">Sin evolución registrada.</p>
+      )}
+
+      {session.conflicts.length > 0 && (
+        <div className="mt-3 rounded-xl border border-amber-900/60 bg-amber-950/20 p-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-amber-300">
+            <AlertTriangle className="h-4 w-4" />
+            Conflicto de evolución
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+            Elegí la versión que querés conservar. Se agrega una revisión nueva y
+            las anteriores no se borran.
+          </p>
+
+          <div className="mt-3 flex flex-col gap-3">
+            {session.conflicts.map((conflict, index) => (
+              <div
+                key={conflict.parentId ?? `root-${index}`}
+                className="flex flex-col gap-2"
+              >
+                <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+                  Versiones en conflicto
+                </p>
+                {conflict.revisionIds.map((revisionId) => {
+                  const revision = revisionsById.get(revisionId);
+                  if (!revision) return null;
+
+                  return (
+                    <div
+                      key={revisionId}
+                      className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-zinc-500">
+                          {formatDateTime(revision.createdAt)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onResolveConflict(session.id, revisionId)
+                          }
+                          disabled={busy}
+                          className="rounded-lg border border-amber-800/70 px-2.5 py-1 text-[11px] text-amber-200 transition hover:border-amber-600 hover:text-amber-100 disabled:opacity-50"
+                        >
+                          Elegir esta versión
+                        </button>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-300">
+                        {revision.text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       {history.length > 0 && (

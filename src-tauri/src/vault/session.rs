@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::model::{
     ClinicalSession, MediaAttachment, NoteRevision, Patient, ValidationError, VaultData,
+    revision_group_is_resolved,
 };
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -244,6 +245,98 @@ pub fn add_note_revision(
     ))
 }
 
+pub fn resolve_note_conflict(
+    vault: &VaultData,
+    session_id: &str,
+    chosen_revision_id: &str,
+    device_id: &str,
+    now: i64,
+) -> Result<(VaultData, NewRevision), SessionError> {
+    let mut next = vault.clone();
+    let session_index = next
+        .sessions
+        .iter()
+        .position(|session| session.id == session_id)
+        .ok_or_else(|| SessionError::SessionNotFound(session_id.to_string()))?;
+
+    let (parent_id, text, created_at) = {
+        let session = &next.sessions[session_index];
+        let chosen = session
+            .revisions
+            .iter()
+            .find(|revision| revision.id == chosen_revision_id)
+            .ok_or_else(|| SessionError::RevisionNotFound(chosen_revision_id.to_string()))?;
+
+        let parent_id = chosen.parent_id.clone();
+        let children: Vec<&NoteRevision> = session
+            .revisions
+            .iter()
+            .filter(|revision| revision.parent_id == parent_id)
+            .collect();
+
+        if children.len() < 2 || revision_group_is_resolved(&children) {
+            return Err(SessionError::NoConflict);
+        }
+
+        let max_created_at = session
+            .revisions
+            .iter()
+            .map(|revision| revision.created_at)
+            .max()
+            .unwrap_or(now);
+        let created_at = if now > max_created_at {
+            now
+        } else {
+            max_created_at.saturating_add(1)
+        };
+
+        (parent_id, chosen.text.clone(), created_at)
+    };
+
+    let merged_from: Vec<String> = {
+        let session = &next.sessions[session_index];
+        let mut ids: Vec<String> = session
+            .revisions
+            .iter()
+            .filter(|revision| revision.parent_id == parent_id)
+            .map(|revision| revision.id.clone())
+            .collect();
+        ids.sort();
+        ids
+    };
+    let revision_id = Uuid::new_v4().to_string();
+
+    let session = &mut next.sessions[session_index];
+    session.revisions.push(NoteRevision {
+        id: revision_id.clone(),
+        parent_id,
+        device_id: device_id.to_string(),
+        created_at,
+        text,
+        merged_from: Some(merged_from),
+    });
+    session.updated_at = created_at;
+    let patient_id = session.patient_id.clone();
+
+    let patient = next
+        .patients
+        .iter_mut()
+        .find(|patient| patient.id == patient_id)
+        .ok_or_else(|| SessionError::PatientNotFound(patient_id.clone()))?;
+    patient.updated_at = created_at;
+
+    next.validate()?;
+
+    Ok((
+        next,
+        NewRevision {
+            patient_id,
+            session_id: session_id.to_string(),
+            revision_id,
+        },
+    ))
+}
+
 pub fn set_session_archived(
     vault: &VaultData,
     session_id: &str,
@@ -333,9 +426,11 @@ pub enum SessionError {
     EmptyName,
     EmptyNote,
     NoPhotos,
+    NoConflict,
     DuplicateCode(String),
     PatientNotFound(String),
     SessionNotFound(String),
+    RevisionNotFound(String),
     Validation(ValidationError),
 }
 
@@ -345,6 +440,7 @@ impl fmt::Display for SessionError {
             Self::EmptyName => write!(f, "ingresá el nombre del paciente"),
             Self::EmptyNote => write!(f, "la evolución no puede estar vacía"),
             Self::NoPhotos => write!(f, "no hay fotos para agregar"),
+            Self::NoConflict => write!(f, "la sesión no tiene un conflicto pendiente"),
             Self::DuplicateCode(code) => {
                 write!(f, "ya existe un paciente con el código {code}")
             }
@@ -353,6 +449,9 @@ impl fmt::Display for SessionError {
             }
             Self::SessionNotFound(id) => {
                 write!(f, "no existe una sesión con el id {id}")
+            }
+            Self::RevisionNotFound(id) => {
+                write!(f, "no existe una revisión con el id {id}")
             }
             Self::Validation(err) => write!(f, "{err}"),
         }
@@ -381,6 +480,25 @@ mod tests {
 
     fn hash() -> String {
         "a".repeat(64)
+    }
+
+    fn push_revision(
+        session: &mut ClinicalSession,
+        parent_id: Option<String>,
+        device_id: &str,
+        created_at: i64,
+        text: &str,
+    ) -> String {
+        let id = uuid::Uuid::new_v4().to_string();
+        session.revisions.push(NoteRevision {
+            id: id.clone(),
+            parent_id,
+            device_id: device_id.to_string(),
+            created_at,
+            text: text.to_string(),
+            merged_from: None,
+        });
+        id
     }
 
     #[test]
@@ -550,6 +668,118 @@ mod tests {
             nueva.sessions[0].current_revision().unwrap().text,
             "Primera"
         );
+    }
+
+    #[test]
+    fn resuelve_un_conflicto_eligiendo_una_rama() {
+        let mut vault = sample_vault();
+        let session_id = vault.sessions[0].id.clone();
+        let parent = vault.sessions[0].revisions[0].id.clone();
+        let device = uuid::Uuid::new_v4().to_string();
+        let now = vault.sessions[0].revisions[0].created_at + 100;
+
+        let chosen = push_revision(
+            &mut vault.sessions[0],
+            Some(parent.clone()),
+            &device,
+            now - 10,
+            "Rama elegida",
+        );
+        let other = push_revision(
+            &mut vault.sessions[0],
+            Some(parent.clone()),
+            &device,
+            now - 5,
+            "Otra rama",
+        );
+
+        let (nueva, info) =
+            resolve_note_conflict(&vault, &session_id, &chosen, &device, now).expect("resuelve");
+
+        let session = &nueva.sessions[0];
+        let revision = session.revisions.last().expect("revisión de merge");
+        assert_eq!(revision.id, info.revision_id);
+        assert_eq!(revision.parent_id, Some(parent));
+        assert_eq!(revision.text, "Rama elegida");
+        assert_eq!(revision.created_at, now);
+        let mut expected = vec![chosen, other];
+        expected.sort();
+        assert_eq!(revision.merged_from.as_ref(), Some(&expected));
+        assert!(!session.has_conflict());
+        assert_eq!(session.revisions.len(), 4);
+        assert_eq!(session.updated_at, now);
+        assert_eq!(nueva.patients[0].updated_at, now);
+        assert_eq!(vault.sessions[0].revisions.len(), 3, "original intacta");
+    }
+
+    #[test]
+    fn resolver_sin_conflicto_no_muta_la_boveda() {
+        let vault = sample_vault();
+        let antes = vault.clone();
+        let chosen = vault.sessions[0].revisions[0].id.clone();
+        let device = uuid::Uuid::new_v4().to_string();
+
+        let error = resolve_note_conflict(&vault, &vault.sessions[0].id, &chosen, &device, 1)
+            .expect_err("sin conflicto");
+
+        assert!(matches!(error, SessionError::NoConflict));
+        assert_eq!(vault, antes);
+    }
+
+    #[test]
+    fn resolver_una_revision_inexistente_no_muta_la_boveda() {
+        let vault = sample_vault();
+        let antes = vault.clone();
+        let device = uuid::Uuid::new_v4().to_string();
+
+        let error = resolve_note_conflict(&vault, &vault.sessions[0].id, "no-existe", &device, 1)
+            .expect_err("revisión inexistente");
+
+        assert!(matches!(error, SessionError::RevisionNotFound(_)));
+        assert_eq!(vault, antes);
+    }
+
+    #[test]
+    fn resolver_un_conflicto_deja_los_demas() {
+        let mut vault = sample_vault();
+        let session_id = vault.sessions[0].id.clone();
+        let root = vault.sessions[0].revisions[0].id.clone();
+        let device = uuid::Uuid::new_v4().to_string();
+        let now = vault.sessions[0].revisions[0].created_at + 100;
+
+        let a = push_revision(
+            &mut vault.sessions[0],
+            Some(root.clone()),
+            &device,
+            now - 20,
+            "A",
+        );
+        let _b = push_revision(
+            &mut vault.sessions[0],
+            Some(root.clone()),
+            &device,
+            now - 10,
+            "B",
+        );
+        let _c = push_revision(
+            &mut vault.sessions[0],
+            Some(a.clone()),
+            &device,
+            now - 5,
+            "C",
+        );
+        let _d = push_revision(
+            &mut vault.sessions[0],
+            Some(a.clone()),
+            &device,
+            now - 4,
+            "D",
+        );
+
+        let (nueva, _) =
+            resolve_note_conflict(&vault, &session_id, &a, &device, now).expect("resuelve uno");
+        assert!(nueva.sessions[0].has_conflict());
+        assert_eq!(nueva.sessions[0].conflicts().len(), 1);
     }
 
     #[test]

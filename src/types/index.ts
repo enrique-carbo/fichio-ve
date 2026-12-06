@@ -92,9 +92,15 @@ export type AttachmentSummary = {
 
 export type RevisionSummary = {
   id: string;
+  parentId: string | null;
   createdAt: number;
   text: string;
   isCurrent: boolean;
+};
+
+export type ConflictSummary = {
+  parentId: string | null;
+  revisionIds: string[];
 };
 
 export type SessionSummary = {
@@ -104,6 +110,7 @@ export type SessionSummary = {
   deleted: boolean;
   note: string | null;
   revisions: RevisionSummary[];
+  conflicts: ConflictSummary[];
   attachments: AttachmentSummary[];
   conflict: boolean;
 };

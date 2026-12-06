@@ -200,6 +200,8 @@ se cierran al conectar la UI.
 - [x] Verificación de que el paquete pertenece a la misma bóveda (mismo DEK) al restaurar y al
       mergear.
 - [x] Merge de registros (ADR 0003) y unión de medios; reporte de conflictos y medios faltantes.
+- [x] Resolución de conflictos en UI: elegir una revisión y crear una revisión de merge con
+      `mergedFrom`.
 - [x] Import en dos etapas: medios primero, `vault.enc` después.
 
 **Salida:** dos dispositivos convergen; un paquete incompleto se detecta en vez de corromper.
@@ -230,8 +232,8 @@ no entra en el binario de Android.
 ### v1.1 (fuera del MVP)
 
 Biometría con Android Keystore · log de auditoría cifrado · **modo de calidad de captura con la
-cámara del sistema** (ADR 0007 §3) · sync P2P por Wi-Fi/QR · resolución completa de conflictos de
-nota en UI · **plantillas de informe editables por especialidad** (dermatología general,
+cámara del sistema** (ADR 0007 §3) · sync P2P por Wi-Fi/QR · resolución asistida de conflictos de
+nota con texto combinado · **plantillas de informe editables por especialidad** (dermatología general,
 dermoscopía, tricoscopía), con clonado de plantillas base, catálogo cifrado y vista previa
 (ADR 0012, propuesta).
 

@@ -4,7 +4,7 @@
 //! `#[serde(rename_all = "camelCase")]`. La validación es explícita porque JSON no tiene claves
 //! foráneas ni unicidad: lo que el esquema no impone, lo impone `validate`.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -162,11 +162,54 @@ impl ClinicalSession {
 
     /// `true` si dos revisiones comparten el mismo `parentId` (incluido el caso raíz).
     pub fn has_conflict(&self) -> bool {
-        let mut parents = HashSet::new();
-        self.revisions
-            .iter()
-            .any(|revision| !parents.insert(revision.parent_id.as_deref()))
+        !self.conflicts().is_empty()
     }
+
+    /// Grupos de revisiones que comparten `parentId` y todavía no fueron resueltos.
+    pub fn conflicts(&self) -> Vec<Vec<&NoteRevision>> {
+        let mut groups: HashMap<Option<&str>, Vec<&NoteRevision>> = HashMap::new();
+        for revision in &self.revisions {
+            groups
+                .entry(revision.parent_id.as_deref())
+                .or_default()
+                .push(revision);
+        }
+
+        let mut conflicts: Vec<Vec<&NoteRevision>> = groups
+            .into_values()
+            .filter(|group| group.len() > 1 && !revision_group_is_resolved(group))
+            .collect();
+
+        conflicts.sort_by(|a, b| {
+            let a_parent = a[0].parent_id.as_deref().unwrap_or("");
+            let b_parent = b[0].parent_id.as_deref().unwrap_or("");
+            a_parent.cmp(b_parent)
+        });
+        for group in &mut conflicts {
+            group.sort_by(|a, b| {
+                a.created_at
+                    .cmp(&b.created_at)
+                    .then_with(|| a.device_id.cmp(&b.device_id))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+        }
+
+        conflicts
+    }
+}
+
+/// Un grupo está resuelto si alguna revisión declara en `mergedFrom` a todas las demás.
+pub(crate) fn revision_group_is_resolved(group: &[&NoteRevision]) -> bool {
+    group.iter().any(|candidate| {
+        let Some(merged_from) = &candidate.merged_from else {
+            return false;
+        };
+        let merged: HashSet<&str> = merged_from.iter().map(String::as_str).collect();
+        group
+            .iter()
+            .filter(|revision| revision.id != candidate.id)
+            .all(|revision| merged.contains(revision.id.as_str()))
+    })
 }
 
 impl VaultData {
