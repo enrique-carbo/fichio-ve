@@ -88,11 +88,18 @@ jobs:
           fi
 
           printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/fichio-release.jks"
-          {
-            echo "password=$ANDROID_KEY_PASSWORD"
-            echo "keyAlias=$ANDROID_KEY_ALIAS"
-            echo "storeFile=$RUNNER_TEMP/fichio-release.jks"
-          } > src-tauri/gen/android/keystore.properties
+
+          PASSWORD=$(printf '%s' "$ANDROID_KEY_PASSWORD" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          ALIAS=$(printf '%s' "$ANDROID_KEY_ALIAS" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+
+          printf 'password=%s\nkeyAlias=%s\nstoreFile=%s\n' \
+            "$PASSWORD" "$ALIAS" "$RUNNER_TEMP/fichio-release.jks" \
+            > src-tauri/gen/android/keystore.properties
+
+          "$JAVA_HOME/bin/keytool" -list \
+            -keystore "$RUNNER_TEMP/fichio-release.jks" \
+            -storepass "$PASSWORD" \
+            -alias "$ALIAS" > /dev/null
 
       - name: Build Android release APK
         run: pnpm tauri android build --apk --target aarch64 --ci

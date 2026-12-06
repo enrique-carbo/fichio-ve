@@ -56,6 +56,10 @@ base64 -w0 ~/fichio-upload.jks
 
 Cargalos en **Settings → Secrets and variables → Actions → New repository secret**.
 
+El workflow recorta espacios accidentales al principio/final del alias y la contraseña, y verifica
+la keystore con `keytool` antes de compilar. Si la contraseña no coincide, falla ahí con un mensaje
+claro en vez de romper el empaquetado.
+
 Después ejecutá el workflow **Android release APK** desde la pestaña Actions. El artifact queda como
 `fichio-ve-android-release`.
 
