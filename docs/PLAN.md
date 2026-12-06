@@ -141,8 +141,10 @@ existe la restauración (ADR 0008). El ciclo completo está cubierto por `tests/
 - [ ] Ingesta por IPC binario desde dos fuentes (captura y selector nativo), con límites de tamaño
       y de megapíxeles (ADR 0010). Una sola función, dos llamadores.
       - [x] Escritorio: `InvokeBody::Raw` y selector nativo por ruta.
-      - [ ] Android: el selector nativo por ruta; `InvokeBody::Raw` no existe en Tauri. La
-            transferencia de la captura en vivo se define en el ADR 0013 (propuesta).
+      - [x] Android: captura en vivo reducida a 2048 px y transportada como base64 acotado
+            (ADR 0013).
+      - [ ] Android: selector nativo por ruta/`content://`; el diálogo devuelve una URI, no una
+            ruta del sistema de archivos.
 - [x] Orientación EXIF aplicada, metadatos descartados, color forzado a RGB8.
 - [x] WebP clínico 2048 q88 + miniatura 320 q70, hash SHA-256, deduplicación.
 - [x] Verificación de hash al descifrar (integridad + direccionamiento por contenido).
@@ -174,6 +176,8 @@ se cierran al conectar la UI.
       - [x] Historial visible de evoluciones anteriores, con la vigente destacada.
       - [x] Archivar sesiones y filtro “Mostrar archivados”.
       - [ ] Comparador y *ghost overlay*.
+- [ ] Captura Android verificada en dispositivo físico: cámara, lentes, zoom, torch, orientación
+      y transporte (ADR 0013/0014). La vista y el comando ya están implementados.
 - [x] Acción "Archivar" con la aclaración de que se conserva (ADR 0009).
 - [x] Filtro "Mostrar archivados".
 - [ ] Pantalla de mantenimiento con uso de disco (ADR 0009/0011).
@@ -212,9 +216,12 @@ no entra en el binario de Android.
 
 ### Fase 7 — Endurecimiento Android
 
+- [x] Proyecto Android inicializado en `src-tauri/gen/android`, con permiso `CAMERA` y mínimo API 26.
+- [x] Workflow de GitHub Actions para compilar un APK de debug `aarch64`.
 - [x] CSP estricta en producción y plugin `opener` retirado (webview, ambas plataformas).
+- [x] Integración inicial de cámara `getUserMedia` con controles por capacidad (ADR 0013/0014).
+- [ ] Validación de cámara en dispositivo físico y matriz de dispositivos.
 - [ ] `FLAG_SECURE`, bloqueo al pasar a segundo plano, borrado de material en RAM.
-- [ ] Integración de la cámara según el resultado del *spike*.
 - [ ] Pruebas en la matriz de dispositivos.
 
 ### v1.1 (fuera del MVP)

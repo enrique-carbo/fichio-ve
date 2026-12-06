@@ -67,6 +67,23 @@ pnpm install
 pnpm tauri dev
 ```
 
+### Android
+
+El proyecto Android ya está inicializado en `src-tauri/gen/android`.
+
+Para compilar localmente necesitás JDK 17, Android SDK y NDK:
+
+```bash
+export JAVA_HOME=/ruta/al/jdk-17
+export ANDROID_HOME=/ruta/al/android-sdk
+export NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973"
+
+pnpm tauri android dev
+```
+
+El APK de debug también se compila en GitHub Actions
+(`.github/workflows/android.yml`) y se descarga como artifact del workflow.
+
 Comandos de verificación:
 
 ```bash

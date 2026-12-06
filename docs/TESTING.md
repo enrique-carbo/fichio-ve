@@ -74,6 +74,7 @@ en `src-tauri/tests/vectors/`. Nunca se inventan acá.
 | 3.8 | Integridad | Alterar un blob cifrado se detecta al descifrar |
 | 3.9 | Hash | El nombre coincide con SHA-256 del claro |
 | 3.10 | Formatos | JPEG, PNG, WebP, TIFF, BMP y GIF se aceptan; HEIC/AVIF se rechazan con error claro |
+| 3.11 | Captura Android | Un base64 válido dentro de los límites se ingesta; base64 inválido o demasiado grande se rechaza sin escribir |
 
 ---
 

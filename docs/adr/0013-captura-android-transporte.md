@@ -1,6 +1,6 @@
 # ADR 0013 — Transporte de la captura Android sin archivo temporal
 
-**Estado:** Propuesta · **Fecha:** 2026-12-06
+**Estado:** Aceptada · **Fecha:** 2026-12-06
 
 ## Contexto
 

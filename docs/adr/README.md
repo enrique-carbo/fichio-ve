@@ -18,8 +18,8 @@ nuevo que la reemplaza y se actualiza su estado.
 | [0010](0010-ingesta-captura-y-archivo.md) | Ingesta: captura en vivo y selector nativo, una sola tubería | Aceptada |
 | [0011](0011-presupuesto-almacenamiento.md) | Presupuesto y calidad: 2048 px q88, techo de 2 GB en el teléfono | Aceptada |
 | [0012](0012-gestor-informes-escritorio.md) | Gestor de informes separado, solo escritorio, con base cifrada y respaldo propios | Propuesta |
-| [0013](0013-captura-android-transporte.md) | Transporte de la captura Android sin archivo temporal: base64 acotado tras reducir a 2048 px | Propuesta |
-| [0014](0014-controles-captura-android.md) | Controles de captura Android: lentes, zoom 1×/2×, torch, orientación y disparo estable | Propuesta |
+| [0013](0013-captura-android-transporte.md) | Transporte de la captura Android sin archivo temporal: base64 acotado tras reducir a 2048 px | Aceptada |
+| [0014](0014-controles-captura-android.md) | Controles de captura Android: lentes, zoom 1×/2×, torch, orientación y disparo estable | Aceptada |
 
 Estados posibles: **Propuesta** · **Aceptada** · **Reemplazada parcialmente por NNNN** ·
 **Reemplazada por NNNN** · **Descartada**.

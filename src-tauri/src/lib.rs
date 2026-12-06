@@ -13,6 +13,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use zeroize::Zeroizing;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+
 use crate::crypto::{EncryptionKey, KdfConfig, VaultKeys, create_vault_keys, unwrap_with_password};
 use crate::media::{MAX_INPUT_BYTES, MediaStore};
 use crate::vault::{
@@ -24,6 +27,9 @@ use crate::vault::{
 const KEY_FILE: &str = "key.enc";
 const RECOVERY_FILE: &str = "recovery.enc";
 const VAULT_FILE: &str = "vault.enc";
+
+const MAX_CAPTURE_BASE64_BYTES: usize = 8 * 1024 * 1024;
+const MAX_CAPTURE_DECODED_BYTES: usize = 6 * 1024 * 1024;
 
 struct UnlockedVault {
     dek: Arc<EncryptionKey>,
@@ -55,6 +61,7 @@ struct VaultStatus {
     can_create: bool,
     /// `true` solo en builds de desarrollo de escritorio: la excepción se muestra en la UI.
     dev_create: bool,
+    android: bool,
 }
 
 #[derive(Serialize)]
@@ -298,6 +305,7 @@ fn vault_status(app: AppHandle, state: State<'_, AppState>) -> Result<VaultStatu
         summary,
         can_create: can_create_vault(),
         dev_create: cfg!(debug_assertions) && !cfg!(target_os = "android"),
+        android: cfg!(target_os = "android"),
     })
 }
 
@@ -507,6 +515,39 @@ async fn ingest_photo(
     tauri::async_runtime::spawn_blocking(move || ingest_loaded(&bytes, &dek, &dir))
         .await
         .map_err(|err| err.to_string())?
+}
+
+/// Ingesta una captura Android que llega como base64 acotado (ADR 0013).
+///
+/// La imagen ya viene reducida a 2048 px en el WebView. El límite se valida antes de decodificar
+/// y otra vez sobre los bytes decodificados.
+#[tauri::command]
+async fn ingest_capture_base64(
+    data: String,
+    state: State<'_, AppState>,
+) -> Result<MediaInfo, String> {
+    let bytes = decode_capture_base64(&data)?;
+    let (dek, dir) = unlocked_snapshot(&state)?;
+
+    tauri::async_runtime::spawn_blocking(move || ingest_loaded(&bytes, &dek, &dir))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+fn decode_capture_base64(data: &str) -> Result<Zeroizing<Vec<u8>>, String> {
+    if data.len() > MAX_CAPTURE_BASE64_BYTES {
+        return Err("la captura supera el tamaño máximo permitido".to_string());
+    }
+
+    let bytes = BASE64_STANDARD
+        .decode(data.as_bytes())
+        .map_err(|_| "la captura no es base64 válido".to_string())?;
+
+    if bytes.len() > MAX_CAPTURE_DECODED_BYTES {
+        return Err("la captura decodificada supera el tamaño máximo permitido".to_string());
+    }
+
+    Ok(Zeroizing::new(bytes))
 }
 
 #[tauri::command]
@@ -992,6 +1033,7 @@ pub fn run() {
             update_practitioner_profile,
             ingest_file,
             ingest_photo,
+            ingest_capture_base64,
             read_thumbnail,
             read_clinical,
             save_photos_to_session,
@@ -1007,6 +1049,24 @@ pub fn run() {
 mod tests {
     use super::*;
     use crate::vault::model::test_support::sample_vault;
+
+    #[test]
+    fn decodifica_una_captura_base64_valida() {
+        let encoded = BASE64_STANDARD.encode(b"captura");
+        let bytes = decode_capture_base64(&encoded).expect("decodifica");
+        assert_eq!(&*bytes, b"captura");
+    }
+
+    #[test]
+    fn rechaza_una_captura_que_no_es_base64() {
+        assert!(decode_capture_base64("no es base64").is_err());
+    }
+
+    #[test]
+    fn rechaza_una_captura_demasiado_grande() {
+        let encoded = "a".repeat(MAX_CAPTURE_BASE64_BYTES + 1);
+        assert!(decode_capture_base64(&encoded).is_err());
+    }
 
     #[test]
     fn el_resumen_del_paciente_cuenta_sesiones_y_fotos() {

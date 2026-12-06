@@ -11,6 +11,7 @@ export type VaultStatus = {
   summary: VaultSummary | null;
   canCreate: boolean;
   devCreate: boolean;
+  android: boolean;
 };
 
 export type CreatedVault = {

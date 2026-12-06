@@ -1,6 +1,6 @@
 # ADR 0014 — Controles de captura Android: lentes, zoom, linterna y estabilidad
 
-**Estado:** Propuesta · **Fecha:** 2026-12-06 · **Complementa:** [0007](0007-captura-webview.md) y [0013](0013-captura-android-transporte.md)
+**Estado:** Aceptada · **Fecha:** 2026-12-06 · **Complementa:** [0007](0007-captura-webview.md) y [0013](0013-captura-android-transporte.md)
 
 ## Contexto
 

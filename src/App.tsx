@@ -4,6 +4,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   AlertTriangle,
   ArchiveRestore,
+  Camera,
   Check,
   Download,
   Lock,
@@ -15,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 
+import { CaptureView } from "./components/CaptureView";
 import { PatientDetailView } from "./components/PatientDetailView";
 import { PractitionerProfileView } from "./components/PractitionerProfileView";
 import { formatBytes, formatDate } from "./lib/format";
@@ -77,6 +79,7 @@ function App() {
   const [selectedPatient, setSelectedPatient] = useState<PatientDetail | null>(null);
   const [profile, setProfile] = useState<PractitionerProfile | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [captureOpen, setCaptureOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const pendingUrlsRef = useRef<string[]>([]);
@@ -191,6 +194,7 @@ function App() {
       summary: created.summary,
       canCreate: current?.canCreate ?? false,
       devCreate: current?.devCreate ?? false,
+      android: current?.android ?? false,
     }));
     setPassword("");
     setConfirmation("");
@@ -213,6 +217,7 @@ function App() {
       summary,
       canCreate: current?.canCreate ?? false,
       devCreate: current?.devCreate ?? false,
+      android: current?.android ?? false,
     }));
     setPassword("");
     if (summary.recoveredFromBackup) {
@@ -235,6 +240,7 @@ function App() {
       summary: null,
       canCreate: current?.canCreate ?? false,
       devCreate: current?.devCreate ?? false,
+      android: current?.android ?? false,
     }));
     clearPending();
     setPhrase(null);
@@ -254,6 +260,7 @@ function App() {
     setSelectedPatient(null);
     setProfile(null);
     setProfileOpen(false);
+    setCaptureOpen(false);
     setShowArchived(false);
   }
 
@@ -323,6 +330,7 @@ function App() {
       summary: restored.summary,
       canCreate: current?.canCreate ?? false,
       devCreate: current?.devCreate ?? false,
+      android: current?.android ?? false,
     }));
     setRestoring(false);
     setRestorePath(null);
@@ -432,6 +440,7 @@ function App() {
       summary,
       canCreate: current?.canCreate ?? false,
       devCreate: current?.devCreate ?? false,
+      android: current?.android ?? false,
     }));
     setRecovering(false);
     setWords(emptyWords());
@@ -497,6 +506,28 @@ function App() {
     }
 
     replacePending(loaded);
+  }
+
+  async function handleCaptured(info: MediaInfo) {
+    if (pendingPhotos.some((photo) => photo.info.hash === info.hash)) {
+      setNotice("Esa foto ya está en la lista para guardar.");
+      return;
+    }
+
+    try {
+      const bytes = await invoke<ArrayBuffer>("read_thumbnail", {
+        hash: info.hash,
+      });
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "image/webp" }),
+      );
+      pendingUrlsRef.current.push(url);
+      setPendingPhotos((current) => [...current, { info, url }]);
+      setNotice("Foto capturada. Asignala a un paciente para guardarla.");
+    } catch (cause) {
+      setError(String(cause));
+      throw cause;
+    }
   }
 
   async function savePhoto() {
@@ -697,6 +728,17 @@ function App() {
 
           {unlocked && (
             <div className="flex items-center gap-2">
+              {status?.android && (
+                <button
+                  type="button"
+                  onClick={() => setCaptureOpen(true)}
+                  disabled={busy}
+                  className="flex items-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  <Camera className="h-4 w-4" />
+                  Capturar
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void exportVault()}
@@ -1113,6 +1155,11 @@ function App() {
               )}
             </section>
           )
+        ) : captureOpen ? (
+          <CaptureView
+            onClose={() => setCaptureOpen(false)}
+            onCaptured={handleCaptured}
+          />
         ) : profileOpen && profile ? (
           <PractitionerProfileView
             profile={profile}
