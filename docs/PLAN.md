@@ -88,6 +88,8 @@ v1.0 sale con el selector nativo (ADR 0010) y la captura pasa a v1.1.
             segundo plano.
       - [ ] Medir el transporte base64 de la captura reducida a 2048 px (ADR 0013): tiempo,
             tamaño y memoria.
+      - [ ] Probar controles de captura por capacidad (ADR 0014): selector de lentes, zoom 1×/2×,
+            torch, tap-to-focus y rotación.
   - Si falla la nitidez (criterio 3) y `ImageCapture` no mejora la toma, se pasa a CameraX
     (ADR 0005, est. 2-3 días).
   - Si falla el criterio 1, 4 o 9, la opción se descarta aunque el resto pase.

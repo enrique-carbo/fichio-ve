@@ -134,7 +134,19 @@ análisis; es donde se toma la foto.
 - Visor a pantalla completa con `getUserMedia`; los frames nunca tocan disco.
 - **Ghost overlay:** la foto de la sesión anterior del paciente, semitransparente y con opacidad
   ajustable. Es la razón de existir del flujo: repetir el encuadre.
-- Controles: disparar, cambiar cámara, linterna si está disponible.
+- **Controles por capacidad:** solo se muestran los que el equipo soporta. Ninguno bloquea la
+  captura.
+  - Selector de lente trasera si hay más de una cámara identificable.
+  - Zoom **1× / 2×** digital; el 2× permite alejar el teléfono y corregir perspectiva, no agrega
+    detalle real.
+  - Enfoque continuo por defecto; **tap-to-focus** si el driver lo soporta.
+  - **Linterna** si el equipo expone `torch`; se apaga al disparar y al salir.
+  - **Temporizador de 2 s** opcional y botón de obturador grande. La tecla de volumen queda para
+    una evaluación nativa posterior.
+- **Orientación:** al disparar se lee `screen.orientation.angle` y la foto se rota antes de
+  enviarse. La vista previa permite **Rotar 90°** si hace falta.
+- La cámara se detiene **inmediatamente después del disparo**, al bloquear, al pasar a segundo
+  plano y al desmontar la vista.
 - Post-captura: vista previa, **repetir** o **confirmar**. Confirmar abre la tarjeta de sesión.
 - Asignación: paciente existente (buscador) o nuevo (nombre + código autogenerado `PAC-####`).
 - **Agregar desde archivo:** acción secundaria que abre el selector nativo del sistema. Sirve para

@@ -137,6 +137,12 @@ de gama baja).
 | 6.6 | Comparador | 60 fps con dos imágenes de 2048 px; sin fugas de `ObjectURL` |
 | 6.7 | Rotación y proceso muerto | Reconectar la cámara y volver a desbloquear sin estado inconsistente |
 | 6.8 | Red | Con la bóveda abierta, la app no emite pedidos a hosts externos; `connect-src` solo permite IPC |
+| 6.9 | Lentes | Si hay varias cámaras traseras, el selector cambia de lente; si hay una sola, no aparece |
+| 6.10 | Zoom y foco | 1×/2× no rompen el encuadre; el foco continuo funciona y tap-to-focus no bloquea si falta soporte |
+| 6.11 | Linterna | Enciende, apaga al disparar y no queda encendida al salir |
+| 6.12 | Orientación | Una foto horizontal y una vertical quedan derechas; “Rotar 90°” corrige el caso raro |
+| 6.13 | Transporte | La captura a 2048 px llega a Rust en menos de 1,5 s en el equipo objetivo (ADR 0013) |
+| 6.14 | Indicador de cámara | Se apaga al disparar, al bloquear y al pasar a segundo plano |
 
 ---
 
