@@ -353,7 +353,7 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-zinc-100">
       <canvas ref={canvasRef} className="hidden" />
-      <header className="flex items-center justify-between gap-3 px-4 py-3">
+      <header className="flex items-center justify-between gap-3 px-4 pt-safe-capture pb-3">
         <div className="flex items-center gap-2">
           <Camera className="h-5 w-5 text-emerald-400" />
           <span className="text-sm font-medium">Capturar foto clínica</span>
@@ -398,7 +398,7 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-zinc-800 bg-zinc-950/90 px-4 py-4">
+      <div className="flex flex-col gap-3 border-t border-zinc-800 bg-zinc-950/90 px-4 pt-4 pb-safe-capture">
         {error && (
           <p className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
             {error}

@@ -88,6 +88,11 @@ aparece un `Trash2` en otra pantalla, es un error de diseño, no de criterio.
 
 ### Android — entrada
 
+- Cabecera responsive: en pantallas angostas la marca va arriba y las acciones (Capturar, Exportar,
+  Perfil, Bloquear) se acomodan en una grilla de dos columnas.
+- Todo el contenido respeta los **safe-area insets** de Android: la barra de navegación y la de
+  estado no tapan botones ni textos.
+
 1. **Bóveda** (desbloqueo y recuperación con 12 palabras)
 2. **Directorio** (pacientes, búsqueda, captura rápida)
 3. **Captura** (visor, *ghost overlay*, confirmación y asignación)
@@ -147,6 +152,7 @@ análisis; es donde se toma la foto.
   enviarse. La vista previa permite **Rotar 90°** si hace falta.
 - La cámara se detiene **inmediatamente después del disparo**, al bloquear, al pasar a segundo
   plano y al desmontar la vista.
+- Los controles inferiores de la captura respetan la barra de navegación de Android.
 - Post-captura: vista previa, **repetir** o **confirmar**. Confirmar abre la tarjeta de sesión.
 - Asignación: paciente existente (buscador) o nuevo (nombre + código autogenerado `PAC-####`).
 - **Agregar desde archivo:** acción secundaria que abre el selector nativo del sistema. Sirve para

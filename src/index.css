@@ -25,3 +25,20 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
+
+/* Márgenes para la barra de estado/navegación de Android (edge-to-edge). */
+.pt-safe {
+  padding-top: calc(1rem + max(env(safe-area-inset-top, 0px), 0.5rem));
+}
+
+.pb-safe {
+  padding-bottom: calc(1rem + max(env(safe-area-inset-bottom, 0px), 2rem));
+}
+
+.pt-safe-capture {
+  padding-top: calc(0.75rem + max(env(safe-area-inset-top, 0px), 0.5rem));
+}
+
+.pb-safe-capture {
+  padding-bottom: calc(0.75rem + max(env(safe-area-inset-bottom, 0px), 2rem));
+}

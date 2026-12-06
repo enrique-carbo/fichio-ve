@@ -58,7 +58,7 @@ export function PhotoLightbox({ hash, alt, onClose }: PhotoLightboxProps) {
       aria-modal="true"
       aria-label={alt}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col gap-3 bg-black/90 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex flex-col gap-3 bg-black/90 px-4 pt-safe-capture pb-safe-capture backdrop-blur-sm"
     >
       <div className="flex items-center justify-between gap-4 text-sm text-zinc-300">
         <span className="truncate">{alt}</span>

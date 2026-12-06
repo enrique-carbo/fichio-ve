@@ -713,9 +713,9 @@ function App() {
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-6 py-10">
-        <header className="flex items-center justify-between gap-4">
+    <main className="min-h-dvh bg-zinc-950 text-zinc-100">
+      <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-safe pb-safe sm:px-6 sm:pt-10 sm:pb-10">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
               <Shield className="h-6 w-6" />
@@ -727,13 +727,13 @@ function App() {
           </div>
 
           {unlocked && (
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               {status?.android && (
                 <button
                   type="button"
                   onClick={() => setCaptureOpen(true)}
                   disabled={busy}
-                  className="flex items-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   Capturar
@@ -743,7 +743,7 @@ function App() {
                 type="button"
                 onClick={() => void exportVault()}
                 disabled={busy}
-                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
                 Exportar
@@ -752,7 +752,7 @@ function App() {
                 type="button"
                 onClick={() => void openProfile()}
                 disabled={busy}
-                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
               >
                 <UserRound className="h-4 w-4" />
                 Perfil
@@ -761,7 +761,7 @@ function App() {
                 type="button"
                 onClick={lockVault}
                 disabled={busy}
-                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
               >
                 <Lock className="h-4 w-4" />
                 Bloquear
