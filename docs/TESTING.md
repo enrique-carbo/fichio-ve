@@ -100,6 +100,12 @@ en `src-tauri/tests/vectors/`. Nunca se inventan acá.
 | 4.15 | Restauración en equipo nuevo | Un paquete `full` se valida y abre con la contraseña existente; escribe medios y luego la bóveda; informa medios faltantes |
 | 4.16 | Contraseña incorrecta al restaurar | El paquete no se escribe ni modifica el destino |
 | 4.17 | Restauración sobre bóveda existente | Se rechaza sin tocar la bóveda local |
+| 4.18 | Exportación `inc` | Incluye `vault.enc` completo y solo los medios sin entrada en `exported`; no incluye claves |
+| 4.19 | Merge conmutativo | Importar A→B o B→A deja el mismo contenido (salvo `deviceId` local) |
+| 4.20 | Merge idempotente | Importar el mismo paquete dos veces no agrega revisiones ni adjuntos |
+| 4.21 | Bifurcación | Dos revisiones con el mismo `parentId` se conservan y se marca la sesión con conflicto |
+| 4.22 | Paquete ajeno | Un paquete de otra DEK se rechaza antes de escribir `vault.enc` |
+| 4.23 | Medios faltantes | El merge se aplica igual y reporta cuántas fotos faltan |
 
 Las pruebas 4.1 a 4.5 se escriben como **propiedades** (generación aleatoria de historiales), no
 como casos fijos.

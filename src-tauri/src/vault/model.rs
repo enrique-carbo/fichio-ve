@@ -159,6 +159,14 @@ impl ClinicalSession {
                 .then_with(|| a.device_id.cmp(&b.device_id))
         })
     }
+
+    /// `true` si dos revisiones comparten el mismo `parentId` (incluido el caso raíz).
+    pub fn has_conflict(&self) -> bool {
+        let mut parents = HashSet::new();
+        self.revisions
+            .iter()
+            .any(|revision| !parents.insert(revision.parent_id.as_deref()))
+    }
 }
 
 impl VaultData {

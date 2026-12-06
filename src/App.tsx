@@ -7,6 +7,7 @@ import {
   Camera,
   Check,
   Download,
+  FileArchive,
   Lock,
   Shield,
   Unlock,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { CaptureView } from "./components/CaptureView";
+import { ExportDialog } from "./components/ExportDialog";
 import { PatientDetailView } from "./components/PatientDetailView";
 import { PractitionerProfileView } from "./components/PractitionerProfileView";
 import { formatBytes, formatDate } from "./lib/format";
@@ -24,6 +26,7 @@ import type {
   CreatedVault,
   ExportSummary,
   MediaInfo,
+  MergeSummary,
   NewRevision,
   PatientDetail,
   PatientSummary,
@@ -81,6 +84,7 @@ function App() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureSessionId, setCaptureSessionId] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const pendingUrlsRef = useRef<string[]>([]);
@@ -263,6 +267,7 @@ function App() {
     setProfileOpen(false);
     setCaptureOpen(false);
     setCaptureSessionId(null);
+    setExportOpen(false);
     setShowArchived(false);
   }
 
@@ -353,11 +358,12 @@ function App() {
     );
   }
 
-  async function exportVault() {
+  async function exportVault(kind: "full" | "inc") {
+    setExportOpen(false);
     const today = new Date().toISOString().slice(0, 10);
     const path = await run(() =>
       save({
-        defaultPath: `fichio-ve-${today}.zip`,
+        defaultPath: `fichio-ve-${kind}-${today}.zip`,
         filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
       }),
     );
@@ -365,15 +371,23 @@ function App() {
 
     const finalPath = path.toLowerCase().endsWith(".zip") ? path : `${path}.zip`;
     const exported = await run(() =>
-      invoke<ExportSummary>("export_vault_zip", { path: finalPath }),
+      invoke<ExportSummary>("export_vault_zip", {
+        path: finalPath,
+        kind,
+      }),
     );
     if (!exported) return;
 
+    const label =
+      exported.kind === "inc" ? "Paquete incremental" : "Bóveda exportada";
     const parts = [
-      `Bóveda exportada: ${exported.mediaCount} ${
+      `${label}: ${exported.mediaCount} ${
         exported.mediaCount === 1 ? "foto" : "fotos"
       } (${formatBytes(exported.mediaBytes)}).`,
     ];
+    if (exported.kind === "inc" && exported.mediaCount === 0) {
+      parts.push("No había fotos nuevas para incluir.");
+    }
     if (exported.missingMedia > 0) {
       parts.push(
         `Faltan ${exported.missingMedia} ${
@@ -384,6 +398,75 @@ function App() {
     if (!exported.exportedMarked) {
       parts.push(
         "No se pudo registrar qué fotos salieron; el próximo paquete incremental las incluirá de nuevo.",
+      );
+    }
+    setNotice(parts.join(" "));
+  }
+
+  async function importVault() {
+    const path = await run(() =>
+      open({
+        multiple: false,
+        directory: false,
+        filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
+      }),
+    );
+    if (!path || Array.isArray(path)) return;
+
+    const merged = await run(() =>
+      invoke<MergeSummary>("merge_vault_zip", { path }),
+    );
+    if (!merged) return;
+
+    setDirectoryVersion((version) => version + 1);
+
+    if (selectedPatient) {
+      try {
+        const detail = await invoke<PatientDetail>("get_patient", {
+          patientId: selectedPatient.patient.id,
+          includeArchived: showArchived,
+        });
+        setSelectedPatient(detail);
+      } catch (cause) {
+        setError(String(cause));
+      }
+    }
+
+    try {
+      const next = await invoke<VaultStatus>("vault_status");
+      setStatus(next);
+    } catch {
+      // El merge ya se aplicó; el resumen se actualiza en el próximo listado.
+    }
+
+    const parts = [
+      `Paquete importado: ${merged.patientsAdded} ${
+        merged.patientsAdded === 1 ? "paciente nuevo" : "pacientes nuevos"
+      }, ${merged.sessionsAdded} ${
+        merged.sessionsAdded === 1 ? "sesión nueva" : "sesiones nuevas"
+      } y ${merged.revisionsAdded} ${
+        merged.revisionsAdded === 1 ? "revisión" : "revisiones"
+      }.`,
+    ];
+    if (merged.attachmentsAdded > 0) {
+      parts.push(
+        `${merged.attachmentsAdded} ${
+          merged.attachmentsAdded === 1 ? "foto agregada" : "fotos agregadas"
+        }.`,
+      );
+    }
+    if (merged.conflicts > 0) {
+      parts.push(
+        `${merged.conflicts} ${
+          merged.conflicts === 1 ? "sesión con conflicto" : "sesiones con conflicto"
+        } de evolución.`,
+      );
+    }
+    if (merged.missingMedia > 0) {
+      parts.push(
+        `Faltan ${merged.missingMedia} ${
+          merged.missingMedia === 1 ? "foto" : "fotos"
+        }; pedí un paquete completo desde el otro dispositivo.`,
       );
     }
     setNotice(parts.join(" "));
@@ -779,7 +862,7 @@ function App() {
               )}
               <button
                 type="button"
-                onClick={() => void exportVault()}
+                onClick={() => setExportOpen(true)}
                 disabled={busy}
                 className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
               >
@@ -1244,15 +1327,26 @@ function App() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={addFromFile}
-                  disabled={busy}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
-                >
-                  <Upload className="h-4 w-4" />
-                  {busy ? "Procesando…" : "Agregar desde archivo"}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={addFromFile}
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                  >
+                    <Upload className="h-4 w-4" />
+                    {busy ? "Procesando…" : "Agregar desde archivo"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void importVault()}
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
+                  >
+                    <FileArchive className="h-4 w-4" />
+                    Importar paquete
+                  </button>
+                </div>
               </div>
 
               <input
@@ -1442,6 +1536,14 @@ function App() {
           palabras no reemplazan una copia de la bóveda.
         </footer>
       </div>
+
+      {exportOpen && (
+        <ExportDialog
+          busy={busy}
+          onClose={() => setExportOpen(false)}
+          onExport={(kind) => void exportVault(kind)}
+        />
+      )}
     </main>
   );
 }

@@ -36,14 +36,12 @@ Implementado:
 - Evolución clínica *append-only* con historial visible.
 - Archivado reversible y filtro “Mostrar archivados”.
 - Perfil profesional para encabezar informes.
-- Exportación `.zip` `full` y restauración en un equipo sin bóveda.
+- Exportación `.zip` `full` e `inc`, restauración en un equipo nuevo y merge entre dispositivos.
 
 Pendiente:
 
-- Paquete incremental `.zip` y merge entre dispositivos.
 - Comparador antes/después y *ghost overlay*.
 - Informes `.pdf` y `.md`.
-- Captura con cámara en Android.
 - Mantenimiento y uso de disco.
 
 ---

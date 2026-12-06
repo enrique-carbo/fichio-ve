@@ -26,10 +26,24 @@ export type PractitionerProfile = {
 };
 
 export type ExportSummary = {
+  kind: string;
   mediaCount: number;
   mediaBytes: number;
   missingMedia: number;
   exportedMarked: boolean;
+};
+
+export type MergeSummary = {
+  patientsAdded: number;
+  patientsUpdated: number;
+  sessionsAdded: number;
+  sessionsUpdated: number;
+  revisionsAdded: number;
+  attachmentsAdded: number;
+  mediaFiles: number;
+  mediaBytes: number;
+  missingMedia: number;
+  conflicts: number;
 };
 
 export type RestoredVault = {
@@ -91,6 +105,7 @@ export type SessionSummary = {
   note: string | null;
   revisions: RevisionSummary[];
   attachments: AttachmentSummary[];
+  conflict: boolean;
 };
 
 export type PatientDetail = {

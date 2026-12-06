@@ -1,5 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Archive, ArchiveRestore, CalendarDays, Camera, ImagePlus } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  CalendarDays,
+  Camera,
+  ImagePlus,
+} from "lucide-react";
 
 import { formatDate, formatDateTime } from "../lib/format";
 import type { SessionSummary } from "../types";
@@ -50,6 +57,15 @@ export function SessionCard({
           {formatDate(session.date)}
         </div>
         <div className="flex items-center gap-2">
+          {session.conflict && (
+            <span
+              title="Hay dos versiones de esta evolución"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-900/60 bg-amber-950/30 px-2 py-0.5 text-[11px] text-amber-300"
+            >
+              <AlertTriangle className="h-3 w-3" />
+              Conflicto
+            </span>
+          )}
           {session.deleted && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-900/60 bg-amber-950/30 px-2 py-0.5 text-[11px] text-amber-300">
               <Archive className="h-3 w-3" />

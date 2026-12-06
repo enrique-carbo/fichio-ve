@@ -245,12 +245,14 @@ análisis; es donde se toma la foto.
 
 ### E. Sincronización y mantenimiento
 
-- **Exportar** desde la cabecera con la bóveda abierta: selector de destino, paquete `full` con
-  manifiesto, claves, bóveda y medios presentes. Aviso de cuántas fotos y bytes salieron, y de las
-  fotos locales faltantes.
+- **Exportar** desde la cabecera: elegir **paquete completo** o **incremental**, con selector de
+  destino. El completo sirve para un equipo nuevo; el incremental envía la bóveda y las fotos que
+  todavía no salieron.
+- **Importar paquete** desde el directorio: aplica el merge sobre la bóveda abierta y reporta
+  pacientes, sesiones, revisiones, fotos, conflictos y medios faltantes.
+- Una sesión con dos revisiones que comparten `parentId` muestra el badge **Conflicto**; ambas
+  versiones quedan visibles en el historial.
 - El `.zip` contiene la bóveda cifrada; la UI aclara que hay que guardarlo en un lugar seguro.
-- Exportar `full` o `inc`, con destino recordado. El `inc` incluye las fotos que todavía no
-  salieron en una exportación.
 - Si faltan fotos liberadas, avisar antes de exportar: *"Faltan N fotos liberadas en el teléfono.
   Este paquete no las incluye."*
 - Mostrar uso de disco y "N fotos sin exportar", sin herramienta de liberación: **en escritorio no

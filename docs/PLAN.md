@@ -192,13 +192,14 @@ se cierran al conectar la UI.
 
 - [x] Exportación `full` con `manifest.json`, excluyendo `media/!estado.local` y registrando los
       medios incluidos en `exported`.
-- [ ] Exportación `inc` usando `exported` para elegir los medios.
+- [x] Exportación `inc` usando `exported` para elegir los medios.
 - [x] Restauración de un paquete `full` en un equipo sin bóveda: valida, abre con la contraseña
       existente y escribe primero los medios y después los archivos de bóveda.
 - [x] Aviso de exportación incompleta cuando faltan fotos locales: informar, no bloquear.
 - [x] Validación defensiva del zip (nombres permitidos, sin *zip-slip*, límite de tamaño).
-- [x] Verificación de que el paquete pertenece a la misma bóveda (mismo DEK) al restaurar.
-- [ ] Merge de registros (ADR 0003) y unión de medios; reporte de conflictos y medios faltantes.
+- [x] Verificación de que el paquete pertenece a la misma bóveda (mismo DEK) al restaurar y al
+      mergear.
+- [x] Merge de registros (ADR 0003) y unión de medios; reporte de conflictos y medios faltantes.
 - [x] Import en dos etapas: medios primero, `vault.enc` después.
 
 **Salida:** dos dispositivos convergen; un paquete incompleto se detecta en vez de corromper.

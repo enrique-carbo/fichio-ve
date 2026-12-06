@@ -18,6 +18,7 @@ use crate::atomic_file::{self, AtomicError};
 use crate::crypto::{EncryptionKey, EnvelopeError, is_media_hash, unwrap_with_password};
 use crate::vault::{
     LocalState, VaultData, VaultError, read_local_state_file, read_vault, write_local_state_file,
+    write_vault_file,
 };
 
 const MANIFEST_FILE: &str = "manifest.json";
@@ -53,14 +54,56 @@ struct ManifestMedia {
     bytes: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ExportKind {
+    Full,
+    Incremental,
+}
+
+impl ExportKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Incremental => "inc",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportSummary {
+    pub kind: String,
     pub media_count: usize,
     pub media_bytes: u64,
     pub missing_media: usize,
     /// `false` si el `.zip` se escribió pero no se pudo registrar `exported`.
     pub exported_marked: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct MergeStats {
+    patients_added: usize,
+    patients_updated: usize,
+    sessions_added: usize,
+    sessions_updated: usize,
+    revisions_added: usize,
+    attachments_added: usize,
+    conflicts: usize,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeSummary {
+    pub patients_added: usize,
+    pub patients_updated: usize,
+    pub sessions_added: usize,
+    pub sessions_updated: usize,
+    pub revisions_added: usize,
+    pub attachments_added: usize,
+    pub media_files: usize,
+    pub media_bytes: u64,
+    pub missing_media: usize,
+    pub conflicts: usize,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -84,6 +127,8 @@ pub enum SyncError {
     DuplicateEntry(String),
     TooLarge(String),
     CarefulOpen,
+    ForeignVault,
+    ConflictingRevision(String),
     AlreadyExists,
 }
 
@@ -105,6 +150,11 @@ impl fmt::Display for SyncError {
             Self::CarefulOpen => write!(
                 f,
                 "no se pudo abrir el paquete: contraseña incorrecta o archivo dañado"
+            ),
+            Self::ForeignVault => write!(f, "este paquete pertenece a otra bóveda o está dañado"),
+            Self::ConflictingRevision(id) => write!(
+                f,
+                "el paquete trae dos revisiones distintas con el mismo id: {id}"
             ),
             Self::AlreadyExists => write!(
                 f,
@@ -177,17 +227,54 @@ pub fn export_full(
     dest: &Path,
     now: i64,
 ) -> Result<ExportSummary, SyncError> {
+    export_package(vault, dek, vault_dir, dest, now, ExportKind::Full)
+}
+
+/// Exporta un paquete `inc`: bóveda completa y solo los medios presentes que todavía no salieron
+/// de este dispositivo según `exported`.
+pub fn export_incremental(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    dest: &Path,
+    now: i64,
+) -> Result<ExportSummary, SyncError> {
+    export_package(vault, dek, vault_dir, dest, now, ExportKind::Incremental)
+}
+
+fn export_package(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    dest: &Path,
+    now: i64,
+    kind: ExportKind,
+) -> Result<ExportSummary, SyncError> {
     vault.validate()?;
 
-    let key_path = vault_dir.join(KEY_FILE);
-    let recovery_path = vault_dir.join(RECOVERY_FILE);
     let vault_path = vault_dir.join(VAULT_FILE);
-    let key_bytes = fs::read(&key_path).map_err(|err| io_error(&key_path, err))?;
-    let recovery_bytes = fs::read(&recovery_path).map_err(|err| io_error(&recovery_path, err))?;
     let vault_bytes = fs::read(&vault_path).map_err(|err| io_error(&vault_path, err))?;
 
+    let key_bytes = if kind == ExportKind::Full {
+        let path = vault_dir.join(KEY_FILE);
+        Some(fs::read(&path).map_err(|err| io_error(&path, err))?)
+    } else {
+        None
+    };
+    let recovery_bytes = if kind == ExportKind::Full {
+        let path = vault_dir.join(RECOVERY_FILE);
+        Some(fs::read(&path).map_err(|err| io_error(&path, err))?)
+    } else {
+        None
+    };
+
     let media_dir = vault_dir.join(MEDIA_DIR);
-    let included = collect_media(vault, &media_dir)?;
+    let skip = if kind == ExportKind::Incremental {
+        Some(read_exported(dek, &media_dir))
+    } else {
+        None
+    };
+    let included = collect_media(vault, &media_dir, skip.as_ref())?;
     let missing_media = count_missing_clinical(vault, &media_dir);
 
     let mut manifest_media = Vec::with_capacity(included.len());
@@ -207,7 +294,7 @@ pub fn export_full(
     let manifest = Manifest {
         manifest_version: 1,
         app: "fichio-ve".to_string(),
-        kind: "full".to_string(),
+        kind: kind.as_str().to_string(),
         device_id: vault.device_id.clone(),
         exported_at: now,
         vault_schema_version: vault.schema_version,
@@ -219,8 +306,8 @@ pub fn export_full(
     let result = write_zip(
         &temp,
         &manifest_json,
-        &key_bytes,
-        &recovery_bytes,
+        key_bytes.as_deref(),
+        recovery_bytes.as_deref(),
         &vault_bytes,
         &included,
     );
@@ -239,6 +326,7 @@ pub fn export_full(
     let exported_marked = mark_exported(dek, &media_dir, &hashes, now).is_ok();
 
     Ok(ExportSummary {
+        kind: kind.as_str().to_string(),
         media_count: included.len(),
         media_bytes,
         missing_media,
@@ -246,11 +334,22 @@ pub fn export_full(
     })
 }
 
+fn read_exported(dek: &EncryptionKey, media_dir: &Path) -> HashSet<String> {
+    let path = media_dir.join(LOCAL_STATE_FILE);
+    if !path.exists() {
+        return HashSet::new();
+    }
+
+    read_local_state_file(&path, dek)
+        .map(|state| state.exported.into_iter().map(|entry| entry.hash).collect())
+        .unwrap_or_default()
+}
+
 fn write_zip(
     path: &Path,
     manifest_json: &[u8],
-    key_bytes: &[u8],
-    recovery_bytes: &[u8],
+    key_bytes: Option<&[u8]>,
+    recovery_bytes: Option<&[u8]>,
     vault_bytes: &[u8],
     included: &BTreeMap<String, Vec<(String, PathBuf)>>,
 ) -> Result<(), SyncError> {
@@ -266,8 +365,11 @@ fn write_zip(
     for (name, bytes) in [
         (KEY_FILE, key_bytes),
         (RECOVERY_FILE, recovery_bytes),
-        (VAULT_FILE, vault_bytes),
+        (VAULT_FILE, Some(vault_bytes)),
     ] {
+        let Some(bytes) = bytes else {
+            continue;
+        };
         writer.start_file(
             name,
             SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
@@ -312,7 +414,7 @@ pub fn restore_package(
     let mut archive = ZipArchive::new(file)?;
     let entries = validate_entries(&mut archive)?;
 
-    for required in [MANIFEST_FILE, KEY_FILE, RECOVERY_FILE, VAULT_FILE] {
+    for required in [MANIFEST_FILE, VAULT_FILE] {
         if !entries.contains_key(required) {
             return Err(SyncError::MissingEntry(required.to_string()));
         }
@@ -326,6 +428,17 @@ pub fn restore_package(
     )?;
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes)?;
     validate_manifest(&manifest)?;
+    if manifest.kind != "full" {
+        return Err(SyncError::InvalidPackage(
+            "para restaurar en un equipo nuevo necesitás un paquete completo".to_string(),
+        ));
+    }
+
+    for required in [KEY_FILE, RECOVERY_FILE] {
+        if !entries.contains_key(required) {
+            return Err(SyncError::MissingEntry(required.to_string()));
+        }
+    }
 
     let key_bytes = read_entry(
         &mut archive,
@@ -361,44 +474,10 @@ pub fn restore_package(
         .map(|media| media.hash.as_str())
         .collect();
 
-    let referenced: HashMap<String, bool> = referenced_hashes(&vault)
-        .into_iter()
-        .map(|hash| {
-            let listed = manifest_hashes.contains(hash.as_str());
-            let has_clinical = listed && entries.contains_key(&format!("media/{hash}.enc"));
-            (hash, has_clinical)
-        })
-        .collect();
-
     let media_dir = vault_dir.join(MEDIA_DIR);
-    fs::create_dir_all(&media_dir).map_err(|err| io_error(&media_dir, err))?;
-    private_dir(&media_dir)?;
-
-    let mut media_files = 0usize;
-    let mut media_bytes = 0u64;
-
-    for hash in referenced.keys() {
-        if !manifest_hashes.contains(hash.as_str()) {
-            continue;
-        }
-
-        for name in [format!("{hash}.enc"), format!("t_{hash}.enc")] {
-            let zip_name = format!("media/{name}");
-            let Some(&index) = entries.get(&zip_name) else {
-                continue;
-            };
-            let bytes = read_entry(&mut archive, index, MAX_MEDIA_BYTES, &zip_name)?;
-            let target = media_dir.join(&name);
-            atomic_file::write_atomic(&target, &bytes)?;
-            media_files += 1;
-            media_bytes += bytes.len() as u64;
-        }
-    }
-
-    let missing_media = referenced
-        .values()
-        .filter(|has_clinical| !**has_clinical)
-        .count();
+    let (media_files, media_bytes) =
+        import_media(&mut archive, &entries, &vault, &manifest_hashes, &media_dir)?;
+    let missing_media = count_missing_clinical(&vault, &media_dir);
 
     remove_if_exists(&media_dir.join(LOCAL_STATE_FILE))?;
     for path in [&key_path, &recovery_path, &vault_path] {
@@ -421,6 +500,291 @@ pub fn restore_package(
             missing_media,
         },
     ))
+}
+
+/// Importa un paquete `full` o `inc` sobre una bóveda ya desbloqueada.
+///
+/// El paquete se abre con la DEK local: si es de otra bóveda, la autenticación falla y no se
+/// escribe nada. Primero se mergea en memoria, después se escriben los medios y por último
+/// `vault.enc` de forma atómica. El estado local `!estado.local` no se toca.
+pub fn merge_package(
+    zip_path: &Path,
+    vault_dir: &Path,
+    local_vault: &VaultData,
+    dek: &EncryptionKey,
+) -> Result<(VaultData, MergeSummary), SyncError> {
+    local_vault.validate()?;
+
+    let file = File::open(zip_path).map_err(|err| io_error(zip_path, err))?;
+    let mut archive = ZipArchive::new(file)?;
+    let entries = validate_entries(&mut archive)?;
+
+    for required in [MANIFEST_FILE, VAULT_FILE] {
+        if !entries.contains_key(required) {
+            return Err(SyncError::MissingEntry(required.to_string()));
+        }
+    }
+
+    let manifest_bytes = read_entry(
+        &mut archive,
+        entries[MANIFEST_FILE],
+        MAX_MANIFEST_BYTES,
+        MANIFEST_FILE,
+    )?;
+    let manifest: Manifest = serde_json::from_slice(&manifest_bytes)?;
+    validate_manifest(&manifest)?;
+
+    let vault_bytes = read_entry(
+        &mut archive,
+        entries[VAULT_FILE],
+        MAX_VAULT_BYTES,
+        VAULT_FILE,
+    )?;
+    let remote = read_vault(dek, &vault_bytes).map_err(|_| SyncError::ForeignVault)?;
+
+    if manifest.device_id != remote.device_id {
+        return Err(SyncError::InvalidPackage(
+            "el manifiesto y la bóveda no pertenecen al mismo dispositivo".to_string(),
+        ));
+    }
+
+    let (merged, mut stats) = merge_vaults(local_vault, &remote)?;
+
+    let manifest_hashes: HashSet<&str> = manifest
+        .media
+        .iter()
+        .map(|media| media.hash.as_str())
+        .collect();
+    let media_dir = vault_dir.join(MEDIA_DIR);
+    let (media_files, media_bytes) = import_media(
+        &mut archive,
+        &entries,
+        &remote,
+        &manifest_hashes,
+        &media_dir,
+    )?;
+    let missing_media = count_missing_clinical(&merged, &media_dir);
+
+    let vault_path = vault_dir.join(VAULT_FILE);
+    write_vault_file(&vault_path, dek, &merged)?;
+
+    stats.conflicts = merged
+        .sessions
+        .iter()
+        .filter(|session| session.has_conflict())
+        .count();
+
+    Ok((
+        merged,
+        MergeSummary {
+            patients_added: stats.patients_added,
+            patients_updated: stats.patients_updated,
+            sessions_added: stats.sessions_added,
+            sessions_updated: stats.sessions_updated,
+            revisions_added: stats.revisions_added,
+            attachments_added: stats.attachments_added,
+            media_files,
+            media_bytes,
+            missing_media,
+            conflicts: stats.conflicts,
+        },
+    ))
+}
+
+/// Merge puro en memoria. Es conmutativo e idempotente para paquetes con distinto `deviceId`.
+fn merge_vaults(
+    local: &VaultData,
+    remote: &VaultData,
+) -> Result<(VaultData, MergeStats), SyncError> {
+    local.validate()?;
+    remote.validate()?;
+
+    let mut merged = local.clone();
+    let mut stats = MergeStats::default();
+    let local_device = local.device_id.as_str();
+    let remote_device = remote.device_id.as_str();
+
+    let mut patient_index: HashMap<String, usize> = merged
+        .patients
+        .iter()
+        .enumerate()
+        .map(|(index, patient)| (patient.id.clone(), index))
+        .collect();
+
+    for remote_patient in &remote.patients {
+        match patient_index.get(&remote_patient.id) {
+            Some(&index) => {
+                let local_patient = &mut merged.patients[index];
+                if remote_wins(
+                    local_patient.updated_at,
+                    remote_patient.updated_at,
+                    local_device,
+                    remote_device,
+                ) {
+                    *local_patient = remote_patient.clone();
+                    stats.patients_updated += 1;
+                }
+            }
+            None => {
+                patient_index.insert(remote_patient.id.clone(), merged.patients.len());
+                merged.patients.push(remote_patient.clone());
+                stats.patients_added += 1;
+            }
+        }
+    }
+
+    let mut session_index: HashMap<String, usize> = merged
+        .sessions
+        .iter()
+        .enumerate()
+        .map(|(index, session)| (session.id.clone(), index))
+        .collect();
+
+    for remote_session in &remote.sessions {
+        match session_index.get(&remote_session.id) {
+            Some(&index) => {
+                let local_session = &mut merged.sessions[index];
+                if local_session.patient_id != remote_session.patient_id {
+                    return Err(SyncError::InvalidPackage(format!(
+                        "la sesión {} pertenece a otro paciente",
+                        remote_session.id
+                    )));
+                }
+                let mut changed = false;
+
+                if remote_wins(
+                    local_session.updated_at,
+                    remote_session.updated_at,
+                    local_device,
+                    remote_device,
+                ) {
+                    local_session.date = remote_session.date;
+                    local_session.meta = remote_session.meta.clone();
+                    local_session.deleted = remote_session.deleted;
+                    local_session.updated_at = remote_session.updated_at;
+                    changed = true;
+                }
+
+                let mut revision_ids: HashSet<String> = local_session
+                    .revisions
+                    .iter()
+                    .map(|revision| revision.id.clone())
+                    .collect();
+
+                for revision in &remote_session.revisions {
+                    if revision_ids.insert(revision.id.clone()) {
+                        local_session.revisions.push(revision.clone());
+                        stats.revisions_added += 1;
+                        changed = true;
+                    } else if let Some(existing) = local_session
+                        .revisions
+                        .iter()
+                        .find(|candidate| candidate.id == revision.id)
+                        && existing != revision
+                    {
+                        return Err(SyncError::ConflictingRevision(revision.id.clone()));
+                    }
+                }
+
+                let mut attachment_hashes: HashSet<String> = local_session
+                    .attachments
+                    .iter()
+                    .map(|attachment| attachment.hash.clone())
+                    .collect();
+
+                for attachment in &remote_session.attachments {
+                    if attachment_hashes.insert(attachment.hash.clone()) {
+                        local_session.attachments.push(attachment.clone());
+                        stats.attachments_added += 1;
+                        changed = true;
+                    }
+                }
+
+                if changed {
+                    stats.sessions_updated += 1;
+                }
+            }
+            None => {
+                session_index.insert(remote_session.id.clone(), merged.sessions.len());
+                merged.sessions.push(remote_session.clone());
+                stats.sessions_added += 1;
+                stats.revisions_added += remote_session.revisions.len();
+                stats.attachments_added += remote_session.attachments.len();
+            }
+        }
+    }
+
+    if merged.practitioner.full_name.is_empty() && !remote.practitioner.full_name.is_empty() {
+        merged.practitioner = remote.practitioner.clone();
+    }
+
+    merged.patients.sort_by(|a, b| a.id.cmp(&b.id));
+    merged.sessions.sort_by(|a, b| a.id.cmp(&b.id));
+    for session in &mut merged.sessions {
+        session.revisions.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.device_id.cmp(&b.device_id))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        session.attachments.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.hash.cmp(&b.hash))
+        });
+    }
+
+    merged.validate()?;
+    stats.conflicts = merged
+        .sessions
+        .iter()
+        .filter(|session| session.has_conflict())
+        .count();
+
+    Ok((merged, stats))
+}
+
+fn remote_wins(
+    local_updated_at: i64,
+    remote_updated_at: i64,
+    local_device: &str,
+    remote_device: &str,
+) -> bool {
+    remote_updated_at > local_updated_at
+        || (remote_updated_at == local_updated_at && remote_device > local_device)
+}
+
+fn import_media(
+    archive: &mut ZipArchive<File>,
+    entries: &HashMap<String, usize>,
+    vault: &VaultData,
+    manifest_hashes: &HashSet<&str>,
+    media_dir: &Path,
+) -> Result<(usize, u64), SyncError> {
+    fs::create_dir_all(media_dir).map_err(|err| io_error(media_dir, err))?;
+    private_dir(media_dir)?;
+
+    let mut media_files = 0usize;
+    let mut media_bytes = 0u64;
+
+    for hash in referenced_hashes(vault) {
+        if !manifest_hashes.contains(hash.as_str()) {
+            continue;
+        }
+
+        for name in [format!("{hash}.enc"), format!("t_{hash}.enc")] {
+            let zip_name = format!("media/{name}");
+            let Some(&index) = entries.get(&zip_name) else {
+                continue;
+            };
+            let bytes = read_entry(archive, index, MAX_MEDIA_BYTES, &zip_name)?;
+            atomic_file::write_atomic(&media_dir.join(&name), &bytes)?;
+            media_files += 1;
+            media_bytes += bytes.len() as u64;
+        }
+    }
+
+    Ok((media_files, media_bytes))
 }
 
 fn validate_entries(archive: &mut ZipArchive<File>) -> Result<HashMap<String, usize>, SyncError> {
@@ -501,10 +865,11 @@ fn validate_manifest(manifest: &Manifest) -> Result<(), SyncError> {
             "el paquete no es de Fichio VE".to_string(),
         ));
     }
-    if manifest.kind != "full" {
-        return Err(SyncError::InvalidPackage(
-            "para restaurar en un equipo nuevo necesitás un paquete completo".to_string(),
-        ));
+    if !matches!(manifest.kind.as_str(), "full" | "inc") {
+        return Err(SyncError::InvalidPackage(format!(
+            "tipo de paquete desconocido: {}",
+            manifest.kind
+        )));
     }
     if manifest.vault_schema_version > crate::vault::CURRENT_SCHEMA_VERSION {
         return Err(SyncError::InvalidPackage(
@@ -550,6 +915,7 @@ fn read_entry(
 fn collect_media(
     vault: &VaultData,
     media_dir: &Path,
+    skip: Option<&HashSet<String>>,
 ) -> Result<BTreeMap<String, Vec<(String, PathBuf)>>, SyncError> {
     let mut included: BTreeMap<String, Vec<(String, PathBuf)>> = BTreeMap::new();
 
@@ -557,6 +923,9 @@ fn collect_media(
         for attachment in &session.attachments {
             let hash = &attachment.hash;
             if included.contains_key(hash) {
+                continue;
+            }
+            if skip.is_some_and(|hashes| hashes.contains(hash)) {
                 continue;
             }
 
@@ -675,7 +1044,7 @@ mod tests {
     use super::*;
     use crate::crypto::{KdfConfig, create_vault_keys};
     use crate::vault::model::test_support::sample_vault;
-    use crate::vault::{MediaAttachment, write_vault};
+    use crate::vault::{MediaAttachment, NoteRevision, read_vault_file, write_vault};
     use tempfile::TempDir;
 
     const PASSWORD: &str = "contraseña de prueba";
@@ -709,6 +1078,27 @@ mod tests {
         if let Some(bytes) = thumb {
             atomic_file::write_atomic(&media.join(format!("t_{hash}.enc")), bytes).expect("thumb");
         }
+    }
+
+    fn add_revision(
+        vault: &mut VaultData,
+        device_id: &str,
+        created_at: i64,
+        text: &str,
+        parent_id: Option<String>,
+    ) -> String {
+        let id = uuid::Uuid::new_v4().to_string();
+        let session = &mut vault.sessions[0];
+        session.revisions.push(NoteRevision {
+            id: id.clone(),
+            parent_id,
+            device_id: device_id.to_string(),
+            created_at,
+            text: text.to_string(),
+            merged_from: None,
+        });
+        session.updated_at = created_at;
+        id
     }
 
     fn exported_zip(
@@ -907,5 +1297,212 @@ mod tests {
         assert_eq!(manifest.kind, "full");
         assert_eq!(manifest.media.len(), 1);
         assert_eq!(manifest.media[0].bytes, 7 + 9);
+    }
+
+    const DEVICE_A: &str = "00000000-0000-4000-8000-000000000001";
+    const DEVICE_B: &str = "00000000-0000-4000-8000-000000000002";
+
+    fn manifest_and_names(path: &Path) -> (Manifest, Vec<String>) {
+        let mut archive = ZipArchive::new(File::open(path).expect("zip")).expect("abre");
+        let mut names = Vec::new();
+        for index in 0..archive.len() {
+            names.push(archive.by_index(index).expect("entrada").name().to_string());
+        }
+
+        let manifest = {
+            let mut entry = archive.by_name(MANIFEST_FILE).expect("manifiesto");
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).expect("lee");
+            serde_json::from_slice::<Manifest>(&bytes).expect("parse")
+        };
+
+        (manifest, names)
+    }
+
+    #[test]
+    fn exporta_incremental_solo_los_medios_nuevos() {
+        let source = tempfile::tempdir().expect("source");
+        let dest = tempfile::tempdir().expect("dest");
+        let keys = test_keys();
+        let base = sample_vault();
+        let mut vault = base.clone();
+        vault.device_id = DEVICE_A.to_string();
+        let hash_a = vault.sessions[0].attachments[0].hash.clone();
+
+        write_source(&vault, &keys, source.path());
+        write_media(source.path(), &hash_a, Some(b"clinica-a"), Some(b"thumb-a"));
+        let full_zip = dest.path().join("full.zip");
+        let full = export_full(&vault, &keys.dek, source.path(), &full_zip, 42).expect("full");
+        assert_eq!(full.kind, "full");
+
+        let hash_b = "b".repeat(64);
+        vault.sessions[0]
+            .attachments
+            .push(MediaAttachment::new(hash_b.clone(), 2));
+        vault.sessions[0].updated_at = 2;
+        write_source(&vault, &keys, source.path());
+        write_media(source.path(), &hash_b, Some(b"clinica-b"), Some(b"thumb-b"));
+
+        let inc_zip = dest.path().join("inc.zip");
+        let inc = export_incremental(&vault, &keys.dek, source.path(), &inc_zip, 43).expect("inc");
+        assert_eq!(inc.kind, "inc");
+        assert_eq!(inc.media_count, 1);
+
+        let (manifest, names) = manifest_and_names(&inc_zip);
+        assert_eq!(manifest.kind, "inc");
+        assert_eq!(manifest.media.len(), 1);
+        assert_eq!(manifest.media[0].hash, hash_b);
+        assert!(names.contains(&"vault.enc".to_string()));
+        assert!(!names.contains(&"key.enc".to_string()));
+        assert!(!names.contains(&"recovery.enc".to_string()));
+        assert!(names.contains(&format!("media/{hash_b}.enc")));
+        assert!(!names.contains(&format!("media/{hash_a}.enc")));
+
+        let target = tempfile::tempdir().expect("target");
+        let target_vault = {
+            let mut value = base;
+            value.device_id = DEVICE_B.to_string();
+            value
+        };
+        let (merged, summary) =
+            merge_package(&inc_zip, target.path(), &target_vault, &keys.dek).expect("merge inc");
+
+        assert_eq!(merged.sessions[0].attachments.len(), 2);
+        assert_eq!(summary.attachments_added, 1);
+        assert_eq!(summary.missing_media, 1, "falta la foto a en el destino");
+    }
+
+    #[test]
+    fn el_merge_es_conmutativo_e_idempotente() {
+        let base = sample_vault();
+        let mut a = base.clone();
+        a.device_id = DEVICE_A.to_string();
+        let mut b = base.clone();
+        b.device_id = DEVICE_B.to_string();
+
+        let parent = a.sessions[0]
+            .current_revision()
+            .expect("revision base")
+            .id
+            .clone();
+        add_revision(&mut b, DEVICE_B, 1_765_000_000_100, "B", Some(parent));
+        b.sessions[0]
+            .attachments
+            .push(MediaAttachment::new("b".repeat(64), 2));
+
+        let (ab, _) = merge_vaults(&a, &b).expect("merge A+B");
+        let (ba, _) = merge_vaults(&b, &a).expect("merge B+A");
+        // El `deviceId` resultante es el del dispositivo local; el contenido debe coincidir.
+        let mut ab_cmp = ab.clone();
+        ab_cmp.device_id = ba.device_id.clone();
+        assert_eq!(ab_cmp, ba);
+
+        let (ab2, _) = merge_vaults(&ab, &b).expect("merge idempotente");
+        assert_eq!(ab, ab2);
+        assert_eq!(ab.sessions[0].revisions.len(), 2);
+        assert_eq!(ab.sessions[0].attachments.len(), 2);
+    }
+
+    #[test]
+    fn el_lww_usa_el_device_id_mayor_en_empate() {
+        let base = sample_vault();
+        let mut a = base.clone();
+        a.device_id = DEVICE_A.to_string();
+        a.patients[0].full_name = "Paciente A".to_string();
+        let mut b = base;
+        b.device_id = DEVICE_B.to_string();
+        b.patients[0].full_name = "Paciente B".to_string();
+
+        let (ab, _) = merge_vaults(&a, &b).expect("A+B");
+        let (ba, _) = merge_vaults(&b, &a).expect("B+A");
+
+        assert_eq!(ab.patients[0].full_name, "Paciente B");
+        assert_eq!(ba.patients[0].full_name, "Paciente B");
+    }
+
+    #[test]
+    fn detecta_bifurcaciones_de_evolucion() {
+        let base = sample_vault();
+        let mut a = base.clone();
+        a.device_id = DEVICE_A.to_string();
+        let mut b = base.clone();
+        b.device_id = DEVICE_B.to_string();
+        let parent = a.sessions[0].revisions[0].id.clone();
+
+        add_revision(
+            &mut a,
+            DEVICE_A,
+            1_765_000_000_100,
+            "A",
+            Some(parent.clone()),
+        );
+        add_revision(&mut b, DEVICE_B, 1_765_000_000_101, "B", Some(parent));
+
+        let (merged, stats) = merge_vaults(&a, &b).expect("merge");
+        assert_eq!(stats.conflicts, 1);
+        assert!(merged.sessions[0].has_conflict());
+    }
+
+    #[test]
+    fn mergea_un_paquete_y_escribe_la_boveda() {
+        let source_dir = tempfile::tempdir().expect("source");
+        let dest = tempfile::tempdir().expect("dest");
+        let target = tempfile::tempdir().expect("target");
+        let keys = test_keys();
+        let base = sample_vault();
+        let mut source_vault = base.clone();
+        source_vault.device_id = DEVICE_A.to_string();
+        let parent = source_vault.sessions[0].revisions[0].id.clone();
+        add_revision(
+            &mut source_vault,
+            DEVICE_A,
+            1_765_000_000_100,
+            "Nueva evolución",
+            Some(parent),
+        );
+        let hash = source_vault.sessions[0].attachments[0].hash.clone();
+        write_source(&source_vault, &keys, source_dir.path());
+        write_media(
+            source_dir.path(),
+            &hash,
+            Some(b"clinica"),
+            Some(b"miniatura"),
+        );
+
+        let zip = dest.path().join("merge.zip");
+        export_full(&source_vault, &keys.dek, source_dir.path(), &zip, 42).expect("exporta");
+
+        let target_vault = {
+            let mut value = base;
+            value.device_id = DEVICE_B.to_string();
+            value
+        };
+        let (merged, summary) =
+            merge_package(&zip, target.path(), &target_vault, &keys.dek).expect("merge");
+
+        assert_eq!(merged.sessions[0].revisions.len(), 2);
+        assert_eq!(summary.revisions_added, 1);
+        assert_eq!(summary.media_files, 2);
+        assert_eq!(summary.missing_media, 0);
+        assert_eq!(summary.conflicts, 0);
+        assert_eq!(
+            read_vault_file(&target.path().join(VAULT_FILE), &keys.dek).expect("en disco"),
+            merged
+        );
+    }
+
+    #[test]
+    fn rechaza_un_paquete_de_otra_boveda_al_mergear() {
+        let source = tempfile::tempdir().expect("source");
+        let dest = tempfile::tempdir().expect("dest");
+        let (zip, _, _) = exported_zip(&source, &dest);
+        let other_keys = test_keys();
+        let target = tempfile::tempdir().expect("target");
+        let target_vault = sample_vault();
+
+        let error = merge_package(&zip, target.path(), &target_vault, &other_keys.dek)
+            .expect_err("otra bóveda");
+        assert!(matches!(error, SyncError::ForeignVault));
+        assert!(!target.path().join(VAULT_FILE).exists());
     }
 }

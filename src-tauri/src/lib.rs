@@ -136,6 +136,7 @@ struct SessionSummary {
     note: Option<String>,
     revisions: Vec<RevisionSummary>,
     attachments: Vec<AttachmentSummary>,
+    conflict: bool,
 }
 
 #[derive(Serialize)]
@@ -711,6 +712,7 @@ fn build_patient_detail(
             note: current_note(session),
             revisions,
             attachments,
+            conflict: session.has_conflict(),
         });
     }
 
@@ -776,16 +778,51 @@ async fn update_practitioner_profile(
 #[tauri::command]
 async fn export_vault_zip(
     path: String,
+    kind: String,
     state: State<'_, AppState>,
 ) -> Result<crate::sync::ExportSummary, String> {
     let (dek, dir, vault) = unlocked_vault_snapshot(&state)?;
 
     tauri::async_runtime::spawn_blocking(move || {
-        crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now_ms())
-            .map_err(|err| err.to_string())
+        let result = match kind.as_str() {
+            "full" => crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now_ms()),
+            "inc" => {
+                crate::sync::export_incremental(&vault, &dek, &dir, Path::new(&path), now_ms())
+            }
+            _ => return Err("tipo de exportación inválido".to_string()),
+        };
+        result.map_err(|err| err.to_string())
     })
     .await
     .map_err(|err| err.to_string())?
+}
+
+/// Importa un paquete `.zip` sobre la bóveda abierta y aplica el merge.
+#[tauri::command]
+async fn merge_vault_zip(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<crate::sync::MergeSummary, String> {
+    let (dek, dir, vault) = unlocked_vault_snapshot(&state)?;
+
+    let result = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(VaultData, crate::sync::MergeSummary), String> {
+            crate::sync::merge_package(Path::new(&path), &dir, &vault, &dek)
+                .map_err(|err| err.to_string())
+        },
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+
+    let (merged, summary) = result?;
+    {
+        let mut guard = state.unlocked.lock().map_err(|_| state_error())?;
+        if let Some(unlocked) = guard.as_mut() {
+            unlocked.vault = merged;
+        }
+    }
+
+    Ok(summary)
 }
 
 /// Restaura un paquete `.zip` completo en un equipo sin bóveda y lo deja desbloqueado.
@@ -1060,6 +1097,7 @@ pub fn run() {
             recover_vault,
             export_vault_zip,
             restore_vault_zip,
+            merge_vault_zip,
             bip39_wordlist,
             list_patients,
             get_patient,
@@ -1158,7 +1196,35 @@ mod tests {
         assert_eq!(session.revisions[0].text, original.text);
         assert_eq!(session.revisions[1].text, "Revisión nueva");
         assert!(session.revisions[1].is_current);
+        assert!(!session.conflict);
         assert_eq!(session.note.as_deref(), Some("Revisión nueva"));
+    }
+
+    #[test]
+    fn el_detalle_marca_una_sesion_con_bifurcacion() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let dek = EncryptionKey::from_bytes([0x42; 32]);
+        let mut vault = sample_vault();
+        let base = vault.sessions[0].revisions[0].clone();
+
+        let mut first = base.clone();
+        first.id = uuid::Uuid::new_v4().to_string();
+        first.parent_id = Some(base.id.clone());
+        first.created_at += 1;
+        first.text = "Rama A".to_string();
+
+        let mut second = first.clone();
+        second.id = uuid::Uuid::new_v4().to_string();
+        second.created_at += 1;
+        second.text = "Rama B".to_string();
+
+        vault.sessions[0].revisions.push(first);
+        vault.sessions[0].revisions.push(second);
+
+        let patient_id = vault.patients[0].id.clone();
+        let detail =
+            build_patient_detail(&vault, &dek, dir.path(), &patient_id, false).expect("detalle");
+        assert!(detail.sessions[0].conflict);
     }
 
     #[test]
