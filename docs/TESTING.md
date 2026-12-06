@@ -146,6 +146,7 @@ de gama baja).
 | 6.13 | Transporte | La captura a 2048 px llega a Rust en menos de 1,5 s en el equipo objetivo (ADR 0013) |
 | 6.14 | Indicador de cámara | Se apaga al disparar, al bloquear y al pasar a segundo plano |
 | 6.15 | Selector Android | Elegir una foto de la galería devuelve un `content://` y la app la ingesta sin error de ruta |
+| 6.16 | Captura múltiple | Desde una sesión, “Capturar fotos” permite tomar varias y agregarlas juntas al terminar |
 
 ---
 

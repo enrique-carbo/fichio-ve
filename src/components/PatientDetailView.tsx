@@ -12,6 +12,7 @@ type PatientDetailViewProps = {
   onToggleArchive: (sessionId: string, archived: boolean) => Promise<void>;
   onAddNote: (sessionId: string, text: string) => Promise<boolean>;
   onAddPhotos: (sessionId: string) => Promise<void>;
+  onCapturePhotos?: (sessionId: string) => void;
 };
 
 export function PatientDetailView({
@@ -23,6 +24,7 @@ export function PatientDetailView({
   onToggleArchive,
   onAddNote,
   onAddPhotos,
+  onCapturePhotos,
 }: PatientDetailViewProps) {
   const { patient, sessions } = detail;
 
@@ -88,6 +90,7 @@ export function PatientDetailView({
             busy={busy}
             onAddNote={onAddNote}
             onAddPhotos={onAddPhotos}
+            onCapturePhotos={onCapturePhotos}
             onToggleArchive={onToggleArchive}
           />
         ))

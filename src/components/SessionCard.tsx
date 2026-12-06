@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Archive, ArchiveRestore, CalendarDays, ImagePlus } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarDays, Camera, ImagePlus } from "lucide-react";
 
 import { formatDate, formatDateTime } from "../lib/format";
 import type { SessionSummary } from "../types";
@@ -11,6 +11,7 @@ type SessionCardProps = {
   busy: boolean;
   onAddNote: (sessionId: string, text: string) => Promise<boolean>;
   onAddPhotos: (sessionId: string) => Promise<void>;
+  onCapturePhotos?: (sessionId: string) => void;
   onToggleArchive: (sessionId: string, archived: boolean) => Promise<void>;
 };
 
@@ -19,6 +20,7 @@ export function SessionCard({
   busy,
   onAddNote,
   onAddPhotos,
+  onCapturePhotos,
   onToggleArchive,
 }: SessionCardProps) {
   const [draft, setDraft] = useState("");
@@ -153,15 +155,29 @@ export function SessionCard({
           <p className="text-xs text-zinc-600">Sin fotos.</p>
         )}
 
-        <button
-          type="button"
-          onClick={() => void onAddPhotos(session.id)}
-          disabled={busy}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
-        >
-          <ImagePlus className="h-3.5 w-3.5" />
-          {busy ? "Agregando…" : "Agregar fotos"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void onAddPhotos(session.id)}
+            disabled={busy}
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            {busy ? "Agregando…" : "Agregar fotos"}
+          </button>
+
+          {onCapturePhotos && (
+            <button
+              type="button"
+              onClick={() => onCapturePhotos(session.id)}
+              disabled={busy}
+              className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Capturar fotos
+            </button>
+          )}
+        </div>
       </div>
 
       <form className="mt-5 flex flex-col gap-2" onSubmit={submit}>

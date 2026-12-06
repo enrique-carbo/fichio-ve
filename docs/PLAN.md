@@ -168,6 +168,7 @@ se cierran al conectar la UI.
 - [x] Asignación de una o varias fotos a un paciente existente o a uno nuevo.
 - [x] Varias fotos en una misma sesión, con selección múltiple, deduplicación por hash y visor
       ampliado de la foto clínica.
+- [x] Captura múltiple desde una sesión existente en Android, con guardado conjunto al terminar.
 - [x] Formulario del perfil profesional (nombre, especialidad y matrícula) para encabezar los
       informes PDF y Markdown.
 - [ ] Expediente y línea de tiempo en ambas plataformas; comparador completo solo en escritorio

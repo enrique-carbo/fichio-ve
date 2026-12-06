@@ -19,6 +19,8 @@ const MAX_EDGE = 2048;
 type CaptureViewProps = {
   onClose: () => void;
   onCaptured: (info: MediaInfo) => Promise<void>;
+  multiple?: boolean;
+  onCapturedMany?: (infos: MediaInfo[]) => Promise<void>;
 };
 
 type ZoomCapability = {
@@ -44,7 +46,12 @@ function stopStream(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
+export function CaptureView({
+  onClose,
+  onCaptured,
+  multiple = false,
+  onCapturedMany,
+}: CaptureViewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -58,6 +65,7 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [captured, setCaptured] = useState<MediaInfo[]>([]);
   const [zoomSupported, setZoomSupported] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [torchSupported, setTorchSupported] = useState(false);
@@ -335,6 +343,14 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
     setError(null);
     try {
       const info = await invoke<MediaInfo>("ingest_capture_base64", { data });
+
+      if (multiple) {
+        setCaptured((current) => [...current, info]);
+        setPreview(null);
+        setRestartKey((value) => value + 1);
+        return;
+      }
+
       await onCaptured(info);
       onClose();
     } catch (cause) {
@@ -344,7 +360,30 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
     }
   }
 
+  async function finish() {
+    if (!onCapturedMany || captured.length === 0 || saving) return;
+
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    setSaving(true);
+    setError(null);
+
+    try {
+      await onCapturedMany(captured);
+      onClose();
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function close() {
+    if (multiple && captured.length > 0) {
+      void finish();
+      return;
+    }
+
     stopStream(streamRef.current);
     streamRef.current = null;
     onClose();
@@ -354,18 +393,37 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-zinc-100">
       <canvas ref={canvasRef} className="hidden" />
       <header className="flex items-center justify-between gap-3 px-4 pt-safe-capture pb-3">
-        <div className="flex items-center gap-2">
-          <Camera className="h-5 w-5 text-emerald-400" />
-          <span className="text-sm font-medium">Capturar foto clínica</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <Camera className="h-5 w-5 shrink-0 text-emerald-400" />
+          <span className="truncate text-sm font-medium">
+            {multiple ? "Capturar para la sesión" : "Capturar foto clínica"}
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Cerrar cámara"
-          className="rounded-lg border border-zinc-700 p-2 text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
-        >
-          <X className="h-5 w-5" />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {multiple && captured.length > 0 && !preview && (
+            <button
+              type="button"
+              onClick={() => void finish()}
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {saving ? "Guardando…" : `Guardar ${captured.length}`}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={close}
+            aria-label={
+              multiple && captured.length > 0
+                ? "Guardar y cerrar cámara"
+                : "Cerrar cámara"
+            }
+            className="rounded-lg border border-zinc-700 p-2 text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       </header>
 
       <div className="relative flex flex-1 items-center justify-center overflow-hidden">
@@ -399,6 +457,15 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
       </div>
 
       <div className="flex flex-col gap-3 border-t border-zinc-800 bg-zinc-950/90 px-4 pt-4 pb-safe-capture">
+        {multiple && (
+          <p className="text-center text-xs text-zinc-500">
+            {captured.length === 0
+              ? "Podés tomar varias fotos; se guardan juntas al terminar."
+              : `${captured.length} ${
+                  captured.length === 1 ? "foto lista" : "fotos listas"
+                } para guardar.`}
+          </p>
+        )}
         {error && (
           <p className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
             {error}
@@ -432,7 +499,11 @@ export function CaptureView({ onClose, onCaptured }: CaptureViewProps) {
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
             >
               <Check className="h-4 w-4" />
-              {saving ? "Guardando…" : "Usar esta foto"}
+              {saving
+                ? "Guardando…"
+                : multiple
+                  ? "Usar y seguir"
+                  : "Usar esta foto"}
             </button>
           </div>
         ) : (

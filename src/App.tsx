@@ -80,6 +80,7 @@ function App() {
   const [profile, setProfile] = useState<PractitionerProfile | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureSessionId, setCaptureSessionId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const pendingUrlsRef = useRef<string[]>([]);
@@ -261,6 +262,7 @@ function App() {
     setProfile(null);
     setProfileOpen(false);
     setCaptureOpen(false);
+    setCaptureSessionId(null);
     setShowArchived(false);
   }
 
@@ -530,6 +532,42 @@ function App() {
     }
   }
 
+  function startCapture() {
+    setCaptureSessionId(null);
+    setCaptureOpen(true);
+  }
+
+  function startSessionCapture(sessionId: string) {
+    setCaptureSessionId(sessionId);
+    setCaptureOpen(true);
+  }
+
+  async function addCapturedToSession(
+    sessionId: string,
+    infos: MediaInfo[],
+  ): Promise<void> {
+    const hashes = infos.map((info) => info.hash);
+    if (hashes.length === 0) return;
+
+    try {
+      const detail = await invoke<PatientDetail>("add_photos_to_session", {
+        sessionId,
+        hashes,
+        includeArchived: showArchived,
+      });
+      setSelectedPatient(detail);
+      setDirectoryVersion((version) => version + 1);
+      setNotice(
+        `${hashes.length} ${
+          hashes.length === 1 ? "foto agregada" : "fotos agregadas"
+        } a la sesión.`,
+      );
+    } catch (cause) {
+      setError(String(cause));
+      throw cause;
+    }
+  }
+
   async function savePhoto() {
     if (pendingPhotos.length === 0) return;
     if (saveMode === "existing") {
@@ -731,7 +769,7 @@ function App() {
               {status?.android && (
                 <button
                   type="button"
-                  onClick={() => setCaptureOpen(true)}
+                  onClick={() => startCapture()}
                   disabled={busy}
                   className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
                 >
@@ -1157,8 +1195,17 @@ function App() {
           )
         ) : captureOpen ? (
           <CaptureView
-            onClose={() => setCaptureOpen(false)}
+            multiple={captureSessionId !== null}
             onCaptured={handleCaptured}
+            onCapturedMany={
+              captureSessionId
+                ? (infos) => addCapturedToSession(captureSessionId, infos)
+                : undefined
+            }
+            onClose={() => {
+              setCaptureOpen(false);
+              setCaptureSessionId(null);
+            }}
           />
         ) : profileOpen && profile ? (
           <PractitionerProfileView
@@ -1180,6 +1227,9 @@ function App() {
             onToggleArchive={toggleArchive}
             onAddNote={addNote}
             onAddPhotos={addPhotosToSession}
+            onCapturePhotos={
+              status?.android ? startSessionCapture : undefined
+            }
           />
         ) : (
           <section className="flex flex-col gap-4">
@@ -1227,7 +1277,7 @@ function App() {
                       {pendingPhotos.length === 1
                         ? "foto lista"
                         : "fotos listas"}{" "}
-                      para una sola sesión
+                      para una sesión nueva
                     </p>
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                       {pendingPhotos.map(({ info, url }) => (

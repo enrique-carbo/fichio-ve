@@ -155,6 +155,10 @@ análisis; es donde se toma la foto.
 - Los controles inferiores de la captura respetan la barra de navegación de Android.
 - Post-captura: vista previa, **repetir** o **confirmar**. Confirmar abre la tarjeta de sesión.
 - Asignación: paciente existente (buscador) o nuevo (nombre + código autogenerado `PAC-####`).
+- **Capturar para una sesión:** desde una sesión existente, **Capturar fotos** permite tomar
+  varias fotos seguidas y agregarlas juntas a esa sesión, con el mismo resultado que
+  **Agregar fotos**. Cada toma confirmada se suma a la lista; el encabezado muestra **Guardar N**
+  y la cámara se reabre para la siguiente.
 - **Agregar desde archivo:** acción secundaria que abre el selector nativo del sistema. Sirve para
   fotos previas o de equipos externos (dermatoscopio, radiografía). No hay guía de encuadre en este
   camino. La ruta de origen no se guarda.
