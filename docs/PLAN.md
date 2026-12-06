@@ -86,6 +86,8 @@ v1.0 sale con el selector nativo (ADR 0010) y la captura pasa a v1.1.
             antes y después, más consulta a `MediaStore`.
       - [ ] Pico de memoria con 12 MP (`dumpsys meminfo`) y liberación de la cámara al pasar a
             segundo plano.
+      - [ ] Medir el transporte base64 de la captura reducida a 2048 px (ADR 0013): tiempo,
+            tamaño y memoria.
   - Si falla la nitidez (criterio 3) y `ImageCapture` no mejora la toma, se pasa a CameraX
     (ADR 0005, est. 2-3 días).
   - Si falla el criterio 1, 4 o 9, la opción se descarta aunque el resto pase.
@@ -138,7 +140,7 @@ existe la restauración (ADR 0008). El ciclo completo está cubierto por `tests/
       y de megapíxeles (ADR 0010). Una sola función, dos llamadores.
       - [x] Escritorio: `InvokeBody::Raw` y selector nativo por ruta.
       - [ ] Android: el selector nativo por ruta; `InvokeBody::Raw` no existe en Tauri. La
-            transferencia de la captura en vivo requiere un ADR (base64 prohibido por ahora).
+            transferencia de la captura en vivo se define en el ADR 0013 (propuesta).
 - [x] Orientación EXIF aplicada, metadatos descartados, color forzado a RGB8.
 - [x] WebP clínico 2048 q88 + miniatura 320 q70, hash SHA-256, deduplicación.
 - [x] Verificación de hash al descifrar (integridad + direccionamiento por contenido).
