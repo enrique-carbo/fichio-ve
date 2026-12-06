@@ -84,6 +84,9 @@ pnpm tauri android dev
 El APK de debug también se compila en GitHub Actions
 (`.github/workflows/android.yml`) y se descarga como artifact del workflow.
 
+La firma release se configura con una keystore local o con secretos de GitHub; ver
+[`docs/ANDROID-SIGNING.md`](docs/ANDROID-SIGNING.md).
+
 Comandos de verificación:
 
 ```bash

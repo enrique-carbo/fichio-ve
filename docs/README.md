@@ -122,6 +122,9 @@ pnpm tauri android dev
 # El APK de debug también se compila en GitHub Actions
 # (.github/workflows/android.yml) y se descarga como artifact.
 
+# Firma release: ver ANDROID-SIGNING.md
+# (.github/workflows/android-release.yml, solo manual).
+
 # Verificaciones
 cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tsc --noEmit
