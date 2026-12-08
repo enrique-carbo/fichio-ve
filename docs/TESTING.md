@@ -108,6 +108,7 @@ en `src-tauri/tests/vectors/`. Nunca se inventan acá.
 | 4.22 | Paquete ajeno | Un paquete de otra DEK se rechaza antes de escribir `vault.enc` |
 | 4.23 | Medios faltantes | El merge se aplica igual y reporta cuántas fotos faltan |
 | 4.24 | Resolución de conflicto | Elegir una versión agrega una revisión de merge con `mergedFrom`; no borra originales y el conflicto desaparece |
+| 4.25 | Exportación directa | Escribir el `.zip` en un descriptor sin temporal produce un paquete válido y restaurable |
 
 Las pruebas 4.1 a 4.5 se escriben como **propiedades** (generación aleatoria de historiales), no
 como casos fijos.
@@ -156,6 +157,7 @@ de gama baja).
 | 6.15 | Selector Android | Elegir una foto de la galería devuelve un `content://` y la app la ingesta sin error de ruta |
 | 6.16 | Captura múltiple | Desde una sesión, “Capturar fotos” permite tomar varias y agregarlas juntas al terminar |
 | 6.17 | Zona corporal | Tocar una miniatura y elegir una zona del mapa actualiza la foto y se conserva al reabrir |
+| 6.18 | Exportar Android | Guardar el `.zip` desde Android produce un archivo mayor que 0 B y se puede volver a importar |
 
 ---
 

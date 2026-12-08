@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -242,14 +242,25 @@ pub fn export_incremental(
     export_package(vault, dek, vault_dir, dest, now, ExportKind::Incremental)
 }
 
-fn export_package(
+struct PreparedExport {
+    kind: ExportKind,
+    manifest_json: Vec<u8>,
+    key_bytes: Option<Vec<u8>>,
+    recovery_bytes: Option<Vec<u8>>,
+    vault_bytes: Vec<u8>,
+    included: BTreeMap<String, Vec<(String, PathBuf)>>,
+    media_bytes: u64,
+    missing_media: usize,
+    hashes: Vec<String>,
+}
+
+fn prepare_export(
     vault: &VaultData,
     dek: &EncryptionKey,
     vault_dir: &Path,
-    dest: &Path,
     now: i64,
     kind: ExportKind,
-) -> Result<ExportSummary, SyncError> {
+) -> Result<PreparedExport, SyncError> {
     vault.validate()?;
 
     let vault_path = vault_dir.join(VAULT_FILE);
@@ -301,16 +312,36 @@ fn export_package(
         media: manifest_media,
     };
     let manifest_json = serde_json::to_vec_pretty(&manifest)?;
+    let hashes = included.keys().cloned().collect();
+
+    Ok(PreparedExport {
+        kind,
+        manifest_json,
+        key_bytes,
+        recovery_bytes,
+        vault_bytes,
+        included,
+        media_bytes,
+        missing_media,
+        hashes,
+    })
+}
+
+fn export_package(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    dest: &Path,
+    now: i64,
+    kind: ExportKind,
+) -> Result<ExportSummary, SyncError> {
+    let prepared = prepare_export(vault, dek, vault_dir, now, kind)?;
 
     let temp = temp_path(dest)?;
-    let result = write_zip(
-        &temp,
-        &manifest_json,
-        key_bytes.as_deref(),
-        recovery_bytes.as_deref(),
-        &vault_bytes,
-        &included,
-    );
+    let result = (|| -> Result<(), SyncError> {
+        let file = File::create(&temp).map_err(|err| io_error(&temp, err))?;
+        write_zip(file, &prepared)
+    })();
 
     if let Err(err) = result {
         let _ = fs::remove_file(&temp);
@@ -322,14 +353,56 @@ fn export_package(
     }
     fs::rename(&temp, dest).map_err(|err| io_error(dest, err))?;
 
-    let hashes: Vec<String> = included.keys().cloned().collect();
-    let exported_marked = mark_exported(dek, &media_dir, &hashes, now).is_ok();
+    finish_export(dek, vault_dir, prepared, now)
+}
+
+pub fn export_full_to_file(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    file: File,
+    now: i64,
+) -> Result<ExportSummary, SyncError> {
+    export_file_package(vault, dek, vault_dir, file, now, ExportKind::Full)
+}
+
+pub fn export_incremental_to_file(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    file: File,
+    now: i64,
+) -> Result<ExportSummary, SyncError> {
+    export_file_package(vault, dek, vault_dir, file, now, ExportKind::Incremental)
+}
+
+fn export_file_package(
+    vault: &VaultData,
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    file: File,
+    now: i64,
+    kind: ExportKind,
+) -> Result<ExportSummary, SyncError> {
+    let prepared = prepare_export(vault, dek, vault_dir, now, kind)?;
+    write_zip(file, &prepared)?;
+    finish_export(dek, vault_dir, prepared, now)
+}
+
+fn finish_export(
+    dek: &EncryptionKey,
+    vault_dir: &Path,
+    prepared: PreparedExport,
+    now: i64,
+) -> Result<ExportSummary, SyncError> {
+    let media_dir = vault_dir.join(MEDIA_DIR);
+    let exported_marked = mark_exported(dek, &media_dir, &prepared.hashes, now).is_ok();
 
     Ok(ExportSummary {
-        kind: kind.as_str().to_string(),
-        media_count: included.len(),
-        media_bytes,
-        missing_media,
+        kind: prepared.kind.as_str().to_string(),
+        media_count: prepared.included.len(),
+        media_bytes: prepared.media_bytes,
+        missing_media: prepared.missing_media,
         exported_marked,
     })
 }
@@ -345,50 +418,42 @@ fn read_exported(dek: &EncryptionKey, media_dir: &Path) -> HashSet<String> {
         .unwrap_or_default()
 }
 
-fn write_zip(
-    path: &Path,
-    manifest_json: &[u8],
-    key_bytes: Option<&[u8]>,
-    recovery_bytes: Option<&[u8]>,
-    vault_bytes: &[u8],
-    included: &BTreeMap<String, Vec<(String, PathBuf)>>,
-) -> Result<(), SyncError> {
-    let file = File::create(path).map_err(|err| io_error(path, err))?;
-    let mut writer = ZipWriter::new(file);
+fn write_zip<W: Write + Seek>(writer: W, prepared: &PreparedExport) -> Result<(), SyncError> {
+    let mut zip = ZipWriter::new(writer);
 
-    writer.start_file(
+    zip.start_file(
         MANIFEST_FILE,
         SimpleFileOptions::default().compression_method(CompressionMethod::Deflated),
     )?;
-    writer.write_all(manifest_json)?;
+    zip.write_all(&prepared.manifest_json)?;
 
     for (name, bytes) in [
-        (KEY_FILE, key_bytes),
-        (RECOVERY_FILE, recovery_bytes),
-        (VAULT_FILE, Some(vault_bytes)),
+        (KEY_FILE, prepared.key_bytes.as_deref()),
+        (RECOVERY_FILE, prepared.recovery_bytes.as_deref()),
+        (VAULT_FILE, Some(prepared.vault_bytes.as_slice())),
     ] {
         let Some(bytes) = bytes else {
             continue;
         };
-        writer.start_file(
+        zip.start_file(
             name,
             SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
         )?;
-        writer.write_all(bytes)?;
+        zip.write_all(bytes)?;
     }
 
-    for files in included.values() {
+    for files in prepared.included.values() {
         for (name, source) in files {
             let bytes = fs::read(source).map_err(|err| io_error(source, err))?;
-            writer.start_file(
+            zip.start_file(
                 name.clone(),
                 SimpleFileOptions::default().compression_method(CompressionMethod::Stored),
             )?;
-            writer.write_all(&bytes)?;
+            zip.write_all(&bytes)?;
         }
     }
 
-    writer.finish()?;
+    zip.finish()?;
     Ok(())
 }
 
@@ -1326,6 +1391,31 @@ mod tests {
         };
 
         (manifest, names)
+    }
+
+    #[test]
+    fn exporta_directo_a_un_archivo_sin_temporal() {
+        let source = tempfile::tempdir().expect("source");
+        let dest = tempfile::tempdir().expect("dest");
+        let keys = test_keys();
+        let vault = sample_vault();
+        let hash = vault.sessions[0].attachments[0].hash.clone();
+        write_source(&vault, &keys, source.path());
+        write_media(source.path(), &hash, Some(b"clinica"), Some(b"miniatura"));
+
+        let zip = dest.path().join("directo.zip");
+        let file = File::create(&zip).expect("archivo");
+        let summary =
+            export_full_to_file(&vault, &keys.dek, source.path(), file, 42).expect("exporta");
+
+        assert_eq!(summary.kind, "full");
+        assert_eq!(summary.media_count, 1);
+
+        let target = tempfile::tempdir().expect("target");
+        let (restored, _, restored_summary) =
+            restore_package(&zip, target.path(), PASSWORD).expect("restaura");
+        assert_eq!(restored, vault);
+        assert_eq!(restored_summary.media_files, 2);
     }
 
     #[test]

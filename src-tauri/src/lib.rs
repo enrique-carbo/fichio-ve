@@ -808,16 +808,36 @@ async fn update_practitioner_profile(
 async fn export_vault_zip(
     path: String,
     kind: String,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<crate::sync::ExportSummary, String> {
     let (dek, dir, vault) = unlocked_vault_snapshot(&state)?;
 
     tauri::async_runtime::spawn_blocking(move || {
+        let now = now_ms();
+        let content_uri = path.starts_with("content://");
+
+        if content_uri {
+            let file_path = FilePath::from_str(&path)
+                .map_err(|_| "ruta de exportación inválida".to_string())?;
+            let mut options = FsOpenOptions::new();
+            options.write(true).create(true).truncate(true);
+            let file = app
+                .fs()
+                .open(file_path, options)
+                .map_err(|err| format!("no se pudo abrir el destino: {err}"))?;
+
+            let result = match kind.as_str() {
+                "full" => crate::sync::export_full_to_file(&vault, &dek, &dir, file, now),
+                "inc" => crate::sync::export_incremental_to_file(&vault, &dek, &dir, file, now),
+                _ => return Err("tipo de exportación inválido".to_string()),
+            };
+            return result.map_err(|err| err.to_string());
+        }
+
         let result = match kind.as_str() {
-            "full" => crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now_ms()),
-            "inc" => {
-                crate::sync::export_incremental(&vault, &dek, &dir, Path::new(&path), now_ms())
-            }
+            "full" => crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now),
+            "inc" => crate::sync::export_incremental(&vault, &dek, &dir, Path::new(&path), now),
             _ => return Err("tipo de exportación inválido".to_string()),
         };
         result.map_err(|err| err.to_string())
