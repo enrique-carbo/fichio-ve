@@ -88,6 +88,7 @@ export type AttachmentSummary = {
   createdAt: number;
   hasClinical: boolean;
   hasThumbnail: boolean;
+  bodyZone: string | null;
 };
 
 export type RevisionSummary = {

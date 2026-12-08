@@ -162,7 +162,12 @@ interface MediaAttachment {
   label?: string;
   createdAt: number;
   detachedRevisionId?: string;   // quitada de la sesión en esa revisión
+  bodyZone?: string;             // zona corporal elegida (opcional)
 }
+
+`bodyZone` se agregó como campo opcional sin cambiar `schemaVersion`: un cliente anterior lo ignora
+y puede descartarlo al reescribir la bóveda. La app actual lo conserva y el merge lo completa si el
+otro dispositivo lo tiene.
 
 interface AuditEntry {           // reservado v1.1
   at: number;

@@ -410,6 +410,46 @@ pub fn add_photos_to_session(
     Ok(next)
 }
 
+pub fn set_photo_body_zones(
+    vault: &VaultData,
+    session_id: &str,
+    zones: &[(String, Option<String>)],
+    now: i64,
+) -> Result<VaultData, SessionError> {
+    let mut next = vault.clone();
+    let session = next
+        .sessions
+        .iter_mut()
+        .find(|session| session.id == session_id)
+        .ok_or_else(|| SessionError::SessionNotFound(session_id.to_string()))?;
+
+    for (hash, zone) in zones {
+        let attachment = session
+            .attachments
+            .iter_mut()
+            .find(|attachment| &attachment.hash == hash)
+            .ok_or_else(|| SessionError::AttachmentNotFound(hash.clone()))?;
+        attachment.body_zone = zone
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+    }
+
+    session.updated_at = now;
+    let patient_id = session.patient_id.clone();
+
+    let patient = next
+        .patients
+        .iter_mut()
+        .find(|patient| patient.id == patient_id)
+        .ok_or_else(|| SessionError::PatientNotFound(patient_id.clone()))?;
+    patient.updated_at = now;
+
+    next.validate()?;
+    Ok(next)
+}
+
 fn next_patient_code(vault: &VaultData) -> String {
     let mut number = vault.patients.len() + 1;
     loop {
@@ -431,6 +471,7 @@ pub enum SessionError {
     PatientNotFound(String),
     SessionNotFound(String),
     RevisionNotFound(String),
+    AttachmentNotFound(String),
     Validation(ValidationError),
 }
 
@@ -452,6 +493,9 @@ impl fmt::Display for SessionError {
             }
             Self::RevisionNotFound(id) => {
                 write!(f, "no existe una revisión con el id {id}")
+            }
+            Self::AttachmentNotFound(hash) => {
+                write!(f, "no existe una foto con el hash {hash}")
             }
             Self::Validation(err) => write!(f, "{err}"),
         }
@@ -803,6 +847,55 @@ mod tests {
             .expect_err("sesión inexistente");
 
         assert!(matches!(error, SessionError::SessionNotFound(_)));
+        assert_eq!(vault, antes);
+    }
+
+    #[test]
+    fn asigna_y_quita_la_zona_corporal_de_una_foto() {
+        let vault = sample_vault();
+        let session = vault.sessions[0].clone();
+        let hash = session.attachments[0].hash.clone();
+        let ahora = session.updated_at + 10;
+
+        let con_zona = set_photo_body_zones(
+            &vault,
+            &session.id,
+            &[(
+                hash.clone(),
+                Some("  Pectoral derecho (ant.)  ".to_string()),
+            )],
+            ahora,
+        )
+        .expect("asigna");
+
+        let attachment = &con_zona.sessions[0].attachments[0];
+        assert_eq!(
+            attachment.body_zone.as_deref(),
+            Some("Pectoral derecho (ant.)")
+        );
+        assert_eq!(con_zona.sessions[0].updated_at, ahora);
+        assert_eq!(con_zona.patients[0].updated_at, ahora);
+        assert_eq!(vault.sessions[0].attachments[0].body_zone, None);
+
+        let sin_zona = set_photo_body_zones(&con_zona, &session.id, &[(hash, None)], ahora + 1)
+            .expect("quita");
+        assert_eq!(sin_zona.sessions[0].attachments[0].body_zone, None);
+    }
+
+    #[test]
+    fn una_foto_inexistente_no_muta_la_zona() {
+        let vault = sample_vault();
+        let antes = vault.clone();
+
+        let error = set_photo_body_zones(
+            &vault,
+            &vault.sessions[0].id,
+            &[("no-existe".to_string(), Some("Cabeza".to_string()))],
+            1,
+        )
+        .expect_err("foto inexistente");
+
+        assert!(matches!(error, SessionError::AttachmentNotFound(_)));
         assert_eq!(vault, antes);
     }
 

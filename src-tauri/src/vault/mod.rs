@@ -16,7 +16,7 @@ pub use recovery::{RecoveredVaultKeys, RecoveryError, recover_vault_keys};
 pub use session::{
     NewRevision, NewSession, SessionError, add_note_revision, add_photo_to_existing_patient,
     add_photo_to_new_session, add_photos_to_existing_patient, add_photos_to_new_session,
-    add_photos_to_session, resolve_note_conflict, set_session_archived,
+    add_photos_to_session, resolve_note_conflict, set_photo_body_zones, set_session_archived,
 };
 pub use store::{
     RecoveredVault, VaultError, read_local_state, read_local_state_file, read_vault,

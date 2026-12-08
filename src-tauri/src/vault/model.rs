@@ -88,6 +88,9 @@ pub struct MediaAttachment {
     pub created_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detached_revision_id: Option<String>,
+    /// Zona corporal elegida por el usuario, si la hay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_zone: Option<String>,
 }
 
 impl MediaAttachment {
@@ -100,6 +103,7 @@ impl MediaAttachment {
             label: None,
             created_at,
             detached_revision_id: None,
+            body_zone: None,
         }
     }
 }

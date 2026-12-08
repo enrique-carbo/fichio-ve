@@ -9,6 +9,7 @@ import {
   Download,
   FileArchive,
   Lock,
+  MapPin,
   Unlock,
   Upload,
   UserRound,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { CaptureView } from "./components/CaptureView";
+import { BodyMapPicker } from "./components/BodyMapPicker";
 import { ExportDialog } from "./components/ExportDialog";
 import { PatientDetailView } from "./components/PatientDetailView";
 import { PractitionerProfileView } from "./components/PractitionerProfileView";
@@ -54,7 +56,17 @@ function emptyWords(): string[] {
 type PendingPhoto = {
   info: MediaInfo;
   url: string;
+  bodyZone: string | null;
 };
+
+type ZoneTarget =
+  | { kind: "pending"; hash: string; current: string | null }
+  | {
+      kind: "session";
+      sessionId: string;
+      hash: string;
+      current: string | null;
+    };
 
 function App() {
   const [status, setStatus] = useState<VaultStatus | null>(null);
@@ -84,6 +96,7 @@ function App() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [captureSessionId, setCaptureSessionId] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [zoneTarget, setZoneTarget] = useState<ZoneTarget | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [directoryVersion, setDirectoryVersion] = useState(0);
   const pendingUrlsRef = useRef<string[]>([]);
@@ -267,6 +280,7 @@ function App() {
     setCaptureOpen(false);
     setCaptureSessionId(null);
     setExportOpen(false);
+    setZoneTarget(null);
     setShowArchived(false);
   }
 
@@ -573,6 +587,7 @@ function App() {
             url: URL.createObjectURL(
               new Blob([bytes], { type: "image/webp" }),
             ),
+            bodyZone: null,
           });
         }
       } catch (cause) {
@@ -606,7 +621,10 @@ function App() {
         new Blob([bytes], { type: "image/webp" }),
       );
       pendingUrlsRef.current.push(url);
-      setPendingPhotos((current) => [...current, { info, url }]);
+      setPendingPhotos((current) => [
+        ...current,
+        { info, url, bodyZone: null },
+      ]);
       setNotice("Foto capturada. Asignala a un paciente para guardarla.");
     } catch (cause) {
       setError(String(cause));
@@ -663,6 +681,16 @@ function App() {
     }
 
     const hashes = pendingPhotos.map((photo) => photo.info.hash);
+    const zones = pendingPhotos
+      .filter(
+        (photo): photo is PendingPhoto & { bodyZone: string } =>
+          photo.bodyZone !== null,
+      )
+      .map((photo) => ({
+        hash: photo.info.hash,
+        bodyZone: photo.bodyZone,
+      }));
+
     const saved = await run(() =>
       invoke<SavedPhoto>("save_photos_to_session", {
         hashes,
@@ -672,6 +700,20 @@ function App() {
       }),
     );
     if (!saved) return;
+
+    let detail: PatientDetail | null = null;
+    let zoneError: string | null = null;
+    if (zones.length > 0) {
+      try {
+        detail = await invoke<PatientDetail>("set_photo_body_zones", {
+          sessionId: saved.sessionId,
+          zones,
+          includeArchived: false,
+        });
+      } catch (cause) {
+        zoneError = String(cause);
+      }
+    }
 
     setStatus((current) =>
       current && current.summary
@@ -696,9 +738,15 @@ function App() {
         hashes.length === 1 ? "" : "s"
       } guardada${hashes.length === 1 ? "" : "s"} en una sesión nueva de ${
         saved.patientName
-      } (${saved.patientCode}).`,
+      } (${saved.patientCode}).${
+        zoneError ? ` No se pudo asignar la zona corporal: ${zoneError}` : ""
+      }`,
     );
-    void openPatient(saved.patientId);
+    if (detail) {
+      setSelectedPatient(detail);
+    } else {
+      void openPatient(saved.patientId);
+    }
   }
 
   async function openPatient(
@@ -855,6 +903,49 @@ function App() {
     }
 
     return true;
+  }
+
+  function openSessionZone(
+    sessionId: string,
+    hash: string,
+    current: string | null,
+  ) {
+    setZoneTarget({ kind: "session", sessionId, hash, current });
+  }
+
+  async function applyZone(zone: string | null) {
+    if (!zoneTarget) return;
+
+    if (zoneTarget.kind === "pending") {
+      setPendingPhotos((current) =>
+        current.map((photo) =>
+          photo.info.hash === zoneTarget.hash
+            ? { ...photo, bodyZone: zone }
+            : photo,
+        ),
+      );
+      setZoneTarget(null);
+      return;
+    }
+
+    try {
+      const detail = await invoke<PatientDetail>("set_photo_body_zones", {
+        sessionId: zoneTarget.sessionId,
+        zones: [{ hash: zoneTarget.hash, bodyZone: zone }],
+        includeArchived: showArchived,
+      });
+      setSelectedPatient(detail);
+      setDirectoryVersion((version) => version + 1);
+      setNotice(
+        zone
+          ? "Zona corporal actualizada."
+          : "Zona corporal quitada de la foto.",
+      );
+      setZoneTarget(null);
+    } catch (cause) {
+      setError(String(cause));
+      throw cause;
+    }
   }
 
   function confirmPhrase() {
@@ -1345,6 +1436,7 @@ function App() {
             onAddNote={addNote}
             onAddPhotos={addPhotosToSession}
             onResolveConflict={resolveConflict}
+            onEditBodyZone={openSessionZone}
             onCapturePhotos={
               status?.android ? startSessionCapture : undefined
             }
@@ -1409,15 +1501,31 @@ function App() {
                       para una sesión nueva
                     </p>
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {pendingPhotos.map(({ info, url }) => (
+                      {pendingPhotos.map(({ info, url, bodyZone }) => (
                         <figure key={info.hash} className="min-w-0">
                           <img
                             src={url}
                             alt="Miniatura de la foto agregada"
                             className="h-24 w-full rounded-lg bg-zinc-950 object-cover"
                           />
-                          <figcaption className="mt-1 truncate text-[10px] text-zinc-600">
-                            {info.width}×{info.height}
+                          <figcaption className="mt-1 flex flex-col gap-0.5 text-[10px] text-zinc-600">
+                            <span className="truncate">
+                              {info.width}×{info.height}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setZoneTarget({
+                                  kind: "pending",
+                                  hash: info.hash,
+                                  current: bodyZone,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 truncate text-left text-emerald-400/80 transition hover:text-emerald-300"
+                            >
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              {bodyZone ?? "Zona corporal"}
+                            </button>
                           </figcaption>
                         </figure>
                       ))}
@@ -1577,6 +1685,14 @@ function App() {
           busy={busy}
           onClose={() => setExportOpen(false)}
           onExport={(kind) => void exportVault(kind)}
+        />
+      )}
+
+      {zoneTarget && (
+        <BodyMapPicker
+          selected={zoneTarget.current}
+          onClose={() => setZoneTarget(null)}
+          onConfirm={applyZone}
         />
       )}
     </main>

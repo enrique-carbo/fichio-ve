@@ -11,7 +11,7 @@ use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions as FsOpenOptions};
 use zeroize::Zeroizing;
@@ -115,6 +115,14 @@ struct AttachmentSummary {
     created_at: i64,
     has_clinical: bool,
     has_thumbnail: bool,
+    body_zone: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PhotoBodyZone {
+    hash: String,
+    body_zone: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -691,6 +699,7 @@ fn build_patient_detail(
                 has_thumbnail: media
                     .has_thumbnail(&attachment.hash)
                     .map_err(|err| err.to_string())?,
+                body_zone: attachment.body_zone.clone(),
             });
         }
 
@@ -1101,6 +1110,53 @@ async fn add_photos_to_session(
     Ok(detail)
 }
 
+/// Asigna o quita la zona corporal de una o varias fotos de una sesión.
+#[tauri::command]
+async fn set_photo_body_zones(
+    session_id: String,
+    zones: Vec<PhotoBodyZone>,
+    include_archived: bool,
+    state: State<'_, AppState>,
+) -> Result<PatientDetail, String> {
+    let (dek, dir, vault) = unlocked_vault_snapshot(&state)?;
+    let patient_id = vault
+        .sessions
+        .iter()
+        .find(|session| session.id == session_id)
+        .map(|session| session.patient_id.clone())
+        .ok_or_else(|| "sesión no encontrada".to_string())?;
+
+    let result = tauri::async_runtime::spawn_blocking(
+        move || -> Result<(VaultData, PatientDetail), String> {
+            let entries: Vec<(String, Option<String>)> = zones
+                .into_iter()
+                .map(|zone| (zone.hash, zone.body_zone))
+                .collect();
+
+            let next = crate::vault::set_photo_body_zones(&vault, &session_id, &entries, now_ms())
+                .map_err(|err| err.to_string())?;
+
+            write_vault_file(&dir.join("vault.enc"), &dek, &next).map_err(|err| err.to_string())?;
+
+            let detail = build_patient_detail(&next, &dek, &dir, &patient_id, include_archived)?;
+
+            Ok((next, detail))
+        },
+    )
+    .await
+    .map_err(|err| err.to_string())?;
+
+    let (vault, detail) = result?;
+    {
+        let mut guard = state.unlocked.lock().map_err(|_| state_error())?;
+        if let Some(unlocked) = guard.as_mut() {
+            unlocked.vault = vault;
+        }
+    }
+
+    Ok(detail)
+}
+
 /// Archiva o desarchiva una sesión sin destruir revisiones ni adjuntos.
 #[tauri::command]
 async fn set_session_archived(
@@ -1172,7 +1228,8 @@ pub fn run() {
             add_note_revision,
             resolve_note_conflict,
             set_session_archived,
-            add_photos_to_session
+            add_photos_to_session,
+            set_photo_body_zones
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

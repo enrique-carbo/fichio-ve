@@ -14,6 +14,11 @@ type PatientDetailViewProps = {
   onAddPhotos: (sessionId: string) => Promise<void>;
   onCapturePhotos?: (sessionId: string) => void;
   onResolveConflict: (sessionId: string, revisionId: string) => Promise<boolean>;
+  onEditBodyZone: (
+    sessionId: string,
+    hash: string,
+    current: string | null,
+  ) => void;
 };
 
 export function PatientDetailView({
@@ -27,6 +32,7 @@ export function PatientDetailView({
   onAddPhotos,
   onCapturePhotos,
   onResolveConflict,
+  onEditBodyZone,
 }: PatientDetailViewProps) {
   const { patient, sessions } = detail;
 
@@ -94,6 +100,7 @@ export function PatientDetailView({
             onAddPhotos={onAddPhotos}
             onCapturePhotos={onCapturePhotos}
             onResolveConflict={onResolveConflict}
+            onEditBodyZone={onEditBodyZone}
             onToggleArchive={onToggleArchive}
           />
         ))

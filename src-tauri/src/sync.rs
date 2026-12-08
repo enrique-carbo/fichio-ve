@@ -697,6 +697,15 @@ fn merge_vaults(
                         local_session.attachments.push(attachment.clone());
                         stats.attachments_added += 1;
                         changed = true;
+                    } else if let Some(existing) = local_session
+                        .attachments
+                        .iter_mut()
+                        .find(|candidate| candidate.hash == attachment.hash)
+                        && existing.body_zone.is_none()
+                        && attachment.body_zone.is_some()
+                    {
+                        existing.body_zone = attachment.body_zone.clone();
+                        changed = true;
                     }
                 }
 
@@ -1389,6 +1398,7 @@ mod tests {
         b.sessions[0]
             .attachments
             .push(MediaAttachment::new("b".repeat(64), 2));
+        b.sessions[0].attachments[0].body_zone = Some("Pectoral derecho (ant.)".to_string());
 
         let (ab, _) = merge_vaults(&a, &b).expect("merge A+B");
         let (ba, _) = merge_vaults(&b, &a).expect("merge B+A");
@@ -1401,6 +1411,15 @@ mod tests {
         assert_eq!(ab, ab2);
         assert_eq!(ab.sessions[0].revisions.len(), 2);
         assert_eq!(ab.sessions[0].attachments.len(), 2);
+        let base_hash = "a".repeat(64);
+        assert_eq!(
+            ab.sessions[0]
+                .attachments
+                .iter()
+                .find(|attachment| attachment.hash == base_hash)
+                .and_then(|attachment| attachment.body_zone.as_deref()),
+            Some("Pectoral derecho (ant.)")
+        );
     }
 
     #[test]

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Camera,
   ImagePlus,
+  MapPin,
 } from "lucide-react";
 
 import { formatDate, formatDateTime } from "../lib/format";
@@ -20,6 +21,11 @@ type SessionCardProps = {
   onAddPhotos: (sessionId: string) => Promise<void>;
   onCapturePhotos?: (sessionId: string) => void;
   onResolveConflict: (sessionId: string, revisionId: string) => Promise<boolean>;
+  onEditBodyZone: (
+    sessionId: string,
+    hash: string,
+    current: string | null,
+  ) => void;
   onToggleArchive: (sessionId: string, archived: boolean) => Promise<void>;
 };
 
@@ -30,6 +36,7 @@ export function SessionCard({
   onAddPhotos,
   onCapturePhotos,
   onResolveConflict,
+  onEditBodyZone,
   onToggleArchive,
 }: SessionCardProps) {
   const [draft, setDraft] = useState("");
@@ -220,11 +227,25 @@ export function SessionCard({
                     })
                   }
                 />
-                {attachment.label && (
-                  <figcaption className="text-[10px] text-zinc-500">
-                    {attachment.label}
-                  </figcaption>
-                )}
+                <figcaption className="flex max-w-24 flex-col gap-0.5 text-[10px] text-zinc-500">
+                  {attachment.label && (
+                    <span className="truncate">{attachment.label}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEditBodyZone(
+                        session.id,
+                        attachment.hash,
+                        attachment.bodyZone,
+                      )
+                    }
+                    className="inline-flex items-center gap-1 truncate text-left text-emerald-400/80 transition hover:text-emerald-300"
+                  >
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    {attachment.bodyZone ?? "Zona corporal"}
+                  </button>
+                </figcaption>
               </figure>
             ))}
           </div>

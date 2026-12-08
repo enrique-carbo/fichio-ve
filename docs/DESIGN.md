@@ -227,6 +227,8 @@ análisis; es donde se toma la foto.
 - En conflicto, se muestran las versiones enfrentadas y se puede **elegir una**. La elección crea
   una revisión de merge con `mergedFrom`; las anteriores se conservan.
 - Tocar una miniatura abre la foto clínica a tamaño completo; la ruta del original no se guarda.
+- Cada foto puede tener una **zona corporal** opcional. Se asigna desde la miniatura o antes de
+  guardar una foto pendiente, con un mapa anterior/posterior.
 - Filtro **"Mostrar archivados"** con marca visual.
 
 ### C. Comparador

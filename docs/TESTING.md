@@ -58,6 +58,7 @@ en `src-tauri/tests/vectors/`. Nunca se inventan acá.
 | 2.22 | Historial de evoluciones | El expediente devuelve todas las revisiones ordenadas y marca una sola como vigente; la UI muestra el historial además de la nota vigente |
 | 2.23 | Perfil profesional | Actualizar nombre, especialidad y matrícula recorta los campos y conserva la bóveda original; nombre o matrícula vacíos no mutan nada; la especialidad es opcional |
 | 2.24 | KDF Android | El costo móvil (32 MiB × 2) es menor que el de escritorio y sigue dentro del rango aceptado por el formato |
+| 2.25 | Zona corporal | Asignar o quitar la zona de una foto actualiza `updatedAt`; un hash inexistente no muta la bóveda |
 
 ---
 
@@ -154,6 +155,7 @@ de gama baja).
 | 6.14 | Indicador de cámara | Se apaga al disparar, al bloquear y al pasar a segundo plano |
 | 6.15 | Selector Android | Elegir una foto de la galería devuelve un `content://` y la app la ingesta sin error de ruta |
 | 6.16 | Captura múltiple | Desde una sesión, “Capturar fotos” permite tomar varias y agregarlas juntas al terminar |
+| 6.17 | Zona corporal | Tocar una miniatura y elegir una zona del mapa actualiza la foto y se conserva al reabrir |
 
 ---
 

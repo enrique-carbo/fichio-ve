@@ -45,6 +45,7 @@ Implementado:
 - Perfil profesional para encabezar informes.
 - Exportación `.zip` `full` e `inc`, restauración en un equipo nuevo y merge entre dispositivos.
 - Resolución de conflictos de evolución en la UI, eligiendo una versión y conservando el historial.
+- Zona corporal opcional por foto, con mapa anterior/posterior.
 
 Pendiente:
 
@@ -136,3 +137,6 @@ cumplimiento legal por sí sola**.
 ## Licencia
 
 Apache License 2.0. Ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE).
+
+Los avisos de componentes de terceros están en
+[`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md).

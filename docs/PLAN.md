@@ -169,6 +169,7 @@ se cierran al conectar la UI.
 - [x] Varias fotos en una misma sesión, con selección múltiple, deduplicación por hash y visor
       ampliado de la foto clínica.
 - [x] Captura múltiple desde una sesión existente en Android, con guardado conjunto al terminar.
+- [x] Zona corporal opcional por foto, con mapa anterior/posterior detallado.
 - [x] Formulario del perfil profesional (nombre, especialidad y matrícula) para encabezar los
       informes PDF y Markdown.
 - [ ] Expediente y línea de tiempo en ambas plataformas; comparador completo solo en escritorio
