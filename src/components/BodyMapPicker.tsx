@@ -57,12 +57,12 @@ export function BodyMapPicker({
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-4"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-surface p-4"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">Zona corporal</h2>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-fg-subtle">
               Elegí dónde está la zona fotografiada.
             </p>
           </div>
@@ -70,7 +70,7 @@ export function BodyMapPicker({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="rounded-lg border border-zinc-700 p-1.5 text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
+            className="rounded-lg border border-line-strong p-1.5 text-fg transition hover:border-line-strong hover:text-fg"
           >
             <X className="h-4 w-4" />
           </button>
@@ -82,8 +82,8 @@ export function BodyMapPicker({
             onClick={() => setView("ant")}
             className={`flex-1 rounded-lg border px-3 py-2 text-sm transition ${
               view === "ant"
-                ? "border-emerald-600 bg-emerald-500/10 text-emerald-300"
-                : "border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                ? "border-accent/60 bg-accent/10 text-accent-soft"
+                : "border-line text-fg-muted hover:border-line-strong"
             }`}
           >
             Anterior
@@ -93,15 +93,15 @@ export function BodyMapPicker({
             onClick={() => setView("post")}
             className={`flex-1 rounded-lg border px-3 py-2 text-sm transition ${
               view === "post"
-                ? "border-emerald-600 bg-emerald-500/10 text-emerald-300"
-                : "border-zinc-800 text-zinc-400 hover:border-zinc-700"
+                ? "border-accent/60 bg-accent/10 text-accent-soft"
+                : "border-line text-fg-muted hover:border-line-strong"
             }`}
           >
             Posterior
           </button>
         </div>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-2">
+        <div className="rounded-xl border border-line bg-elevated p-2">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 375.42 832.97"
@@ -114,8 +114,8 @@ export function BodyMapPicker({
                   <path
                     key={`${part.face}-${part.id}`}
                     d={part.d}
-                    fill={active ? "#10b981" : "#3f3f46"}
-                    stroke={active ? "#34d399" : "transparent"}
+                    fill={active ? "var(--f-map-active)" : "var(--f-map-idle)"}
+                    stroke={active ? "var(--f-map-active-stroke)" : "transparent"}
                     strokeWidth={1}
                     className="cursor-pointer transition-[fill]"
                     onClick={() => setChoice(part.name)}
@@ -128,15 +128,15 @@ export function BodyMapPicker({
           </svg>
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-sm">
-          <MapPin className="h-4 w-4 shrink-0 text-emerald-400" />
-          <span className={choice ? "text-zinc-200" : "text-zinc-500"}>
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2 text-sm">
+          <MapPin className="h-4 w-4 shrink-0 text-accent-soft" />
+          <span className={choice ? "text-fg" : "text-fg-subtle"}>
             {choice ?? "Sin zona seleccionada"}
           </span>
         </div>
 
         {error && (
-          <p className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
+          <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
             {error}
           </p>
         )}
@@ -146,7 +146,7 @@ export function BodyMapPicker({
             type="button"
             onClick={() => setChoice(null)}
             disabled={saving || !choice}
-            className="rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+            className="rounded-lg border border-line px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             Quitar zona
           </button>
@@ -154,7 +154,7 @@ export function BodyMapPicker({
             type="button"
             onClick={() => void confirm()}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
           >
             <Check className="h-4 w-4" />
             {saving ? "Guardando…" : "Aplicar"}

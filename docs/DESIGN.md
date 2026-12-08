@@ -24,17 +24,31 @@ escritorio.
 
 ## 2. Paleta y tokens
 
-| Token | Rol | Valor | Uso |
-| :--- | :--- | :--- | :--- |
-| `--bg-canvas` | Fondo | `#09090B` Zinc 950 | Pantalla y visor |
-| `--bg-surface` | Tarjetas | `#18181B` Zinc 900 | Listados, barras |
-| `--bg-elevated` | Inputs, modales | `#27272A` Zinc 800 | Campos y controles |
-| `--border-subtle` | Divisores | `#27272A` Zinc 800 | Líneas de 1 px |
-| `--text-primary` | Texto | `#FAFAFA` Zinc 50 | Nombres, notas |
-| `--text-secondary` | Metadatos | `#A1A1AA` Zinc 400 | Fechas, etiquetas |
-| `--accent-clinical` | Acción primaria | `#10B981` Emerald 500 | Captura, desbloquear, confirmar |
-| `--accent-privacy` | Modo Privacidad | `#F59E0B` Amber 500 | Anonimización activa |
-| `--accent-danger` | Destructivo | `#EF4444` Red 500 | Liberar espacio, errores |
+La paleta deriva del logo de Fichio VE: azul marino `#162243` y azul claro `#D5DFF2`. Los tokens
+son semánticos y cada tema define sus valores en `src/index.css`; el código usa `bg-canvas`,
+`text-fg`, `border-line`, `bg-accent`, etc. Nunca se escriben colores literales en los componentes.
+
+| Token | Rol | Claro | Oscuro | Uso |
+| :--- | :--- | :--- | :--- | :--- |
+| `--f-canvas` | Fondo | `#F3F6FC` | `#0A1020` | Pantalla y visor |
+| `--f-surface` | Tarjetas | `#FFFFFF` | `#121B30` | Listados, barras |
+| `--f-elevated` | Inputs, modales | `#EAF0F9` | `#1A2541` | Campos y controles |
+| `--f-line` | Divisores | `#DCE4F2` | `#24304F` | Líneas de 1 px |
+| `--f-line-strong` | Bordes activos | `#C3D0E6` | `#33436A` | Hover y foco |
+| `--f-fg` | Texto | `#162243` | `#EDF1FA` | Nombres, notas |
+| `--f-fg-muted` | Metadatos | `#4E5F82` | `#A6B4D1` | Fechas, etiquetas |
+| `--f-fg-subtle` | Texto terciario | `#5A6A88` | `#7D8BA9` | Ayudas, placeholders |
+| `--f-accent` | Acción primaria | `#2E4C8A` | `#6D8CD8` | Captura, desbloquear, confirmar |
+| `--f-on-accent` | Texto sobre acento | `#FFFFFF` | `#0A1020` | Contraste de la acción primaria |
+| `--f-accent-soft` | Acento en texto/icono | `#24407A` | `#A3BCF5` | Enlaces, iconos activos |
+| `--f-privacy` | Modo Privacidad | `#8A5A00` | `#FBBF24` | Anonimización activa |
+| `--f-danger` | Destructivo | `#B91C1C` | `#F87171` | Liberar espacio, errores |
+
+**Tema claro y oscuro.** El tema inicial sigue al sistema. El botón Sol/Luna de la cabecera permite
+elegir el otro y la preferencia se recuerda en `localStorage` (`fichio-theme`); es el único uso de
+`localStorage` y no contiene datos clínicos. El visor de captura permanece oscuro en ambos temas
+porque es la cámara, no una superficie de la app. Todos los pares texto/fondo cumplen contraste
+≥ 4.5:1.
 
 Tiles y radios: tarjetas `rounded-xl`, sombra solo en elementos flotantes, sin gradientes ni
 animaciones decorativas.
@@ -76,6 +90,7 @@ resto; no hay fuente de iconos ni sprite.
 | Sincronización | `Upload` `Download` `RefreshCw` `HardDrive` `CloudOff` |
 | Mantenimiento | `Archive` `ArchiveRestore` `Trash2` `Gauge` |
 | Privacidad | `Eye` `EyeOff` |
+| Tema | `Sun` `Moon` |
 | Estados | `AlertTriangle` `Info` `CheckCircle2` `XCircle` |
 
 **Coherencia con los invariantes:** el icono de borrado (`Trash2`) aparece únicamente en la

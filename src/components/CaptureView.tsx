@@ -390,11 +390,11 @@ export function CaptureView({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black text-zinc-100">
+    <div className="dark-surface fixed inset-0 z-50 flex flex-col bg-canvas text-fg">
       <canvas ref={canvasRef} className="hidden" />
       <header className="flex items-center justify-between gap-3 px-4 pt-safe-capture pb-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Camera className="h-5 w-5 shrink-0 text-emerald-400" />
+          <Camera className="h-5 w-5 shrink-0 text-accent-soft" />
           <span className="truncate text-sm font-medium">
             {multiple ? "Capturar para la sesión" : "Capturar foto clínica"}
           </span>
@@ -405,7 +405,7 @@ export function CaptureView({
               type="button"
               onClick={() => void finish()}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
               {saving ? "Guardando…" : `Guardar ${captured.length}`}
@@ -419,7 +419,7 @@ export function CaptureView({
                 ? "Guardar y cerrar cámara"
                 : "Cerrar cámara"
             }
-            className="rounded-lg border border-zinc-700 p-2 text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
+            className="rounded-lg border border-line-strong p-2 text-fg transition hover:border-line-strong hover:text-fg"
           >
             <X className="h-5 w-5" />
           </button>
@@ -452,13 +452,13 @@ export function CaptureView({
         )}
 
         {starting && !preview && (
-          <p className="absolute text-sm text-zinc-400">Iniciando cámara…</p>
+          <p className="absolute text-sm text-fg-muted">Iniciando cámara…</p>
         )}
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-zinc-800 bg-zinc-950/90 px-4 pt-4 pb-safe-capture">
+      <div className="flex flex-col gap-3 border-t border-line bg-surface/95 px-4 pt-4 pb-safe-capture">
         {multiple && (
-          <p className="text-center text-xs text-zinc-500">
+          <p className="text-center text-xs text-fg-subtle">
             {captured.length === 0
               ? "Podés tomar varias fotos; se guardan juntas al terminar."
               : `${captured.length} ${
@@ -467,7 +467,7 @@ export function CaptureView({
           </p>
         )}
         {error && (
-          <p className="rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
+          <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
             {error}
           </p>
         )}
@@ -478,7 +478,7 @@ export function CaptureView({
               type="button"
               onClick={rotatePreview}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
             >
               <RotateCw className="h-4 w-4" />
               Rotar 90°
@@ -487,7 +487,7 @@ export function CaptureView({
               type="button"
               onClick={retry}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
             >
               <RefreshCw className="h-4 w-4" />
               Repetir
@@ -496,7 +496,7 @@ export function CaptureView({
               type="button"
               onClick={() => void confirm()}
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
             >
               <Check className="h-4 w-4" />
               {saving
@@ -513,7 +513,7 @@ export function CaptureView({
                 <select
                   value={deviceId}
                   onChange={(event) => setDeviceId(event.currentTarget.value)}
-                  className="max-w-44 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs text-zinc-200"
+                  className="max-w-44 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs text-fg"
                   aria-label="Elegir cámara"
                 >
                   <option value="">Cámara predeterminada</option>
@@ -526,7 +526,7 @@ export function CaptureView({
               )}
 
               {zoomSupported && (
-                <div className="flex overflow-hidden rounded-lg border border-zinc-700">
+                <div className="flex overflow-hidden rounded-lg border border-line-strong">
                   {[1, 2].map((value) => (
                     <button
                       key={value}
@@ -534,8 +534,8 @@ export function CaptureView({
                       onClick={() => void changeZoom(value)}
                       className={`px-3 py-1.5 text-xs transition ${
                         zoom === value
-                          ? "bg-emerald-500 text-zinc-950"
-                          : "text-zinc-300 hover:bg-zinc-800"
+                          ? "bg-accent text-on-accent"
+                          : "text-fg hover:bg-elevated"
                       }`}
                     >
                       {value}×
@@ -551,8 +551,8 @@ export function CaptureView({
                   aria-label={torchOn ? "Apagar linterna" : "Encender linterna"}
                   className={`rounded-lg border p-2 transition ${
                     torchOn
-                      ? "border-amber-500 bg-amber-500/20 text-amber-300"
-                      : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                      ? "border-privacy/60 bg-privacy/20 text-privacy"
+                      : "border-line-strong text-fg hover:border-line-strong"
                   }`}
                 >
                   {torchOn ? (
@@ -569,8 +569,8 @@ export function CaptureView({
                 aria-pressed={timerOn}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition ${
                   timerOn
-                    ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
-                    : "border-zinc-700 text-zinc-300 hover:border-zinc-500"
+                    ? "border-accent bg-accent/20 text-accent-soft"
+                    : "border-line-strong text-fg hover:border-line-strong"
                 }`}
               >
                 <Timer className="h-4 w-4" />
@@ -584,7 +584,7 @@ export function CaptureView({
                 onClick={() => (timerOn ? startTimer() : void captureNow())}
                 disabled={starting || capturing || countdown !== null}
                 aria-label="Tomar foto"
-                className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-emerald-500 text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-40"
+                className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-accent text-on-accent transition hover:bg-accent-hover disabled:opacity-40"
               >
                 <Camera className="h-7 w-7" />
               </button>

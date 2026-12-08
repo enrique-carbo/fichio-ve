@@ -158,6 +158,7 @@ de gama baja).
 | 6.16 | Captura múltiple | Desde una sesión, “Capturar fotos” permite tomar varias y agregarlas juntas al terminar |
 | 6.17 | Zona corporal | Tocar una miniatura y elegir una zona del mapa actualiza la foto y se conserva al reabrir |
 | 6.18 | Exportar Android | Guardar el `.zip` desde Android en Descargas o Drive produce un archivo mayor que 0 B y se puede volver a importar |
+| 6.19 | Tema claro/oscuro | El botón Sol/Luna cambia todos los colores, la elección se conserva al reabrir y el visor de captura sigue oscuro |
 
 ---
 

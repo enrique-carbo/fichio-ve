@@ -1,7 +1,70 @@
 @import "tailwindcss";
 
-:root {
+/*
+ * Paleta de Fichio VE derivada del logo: azul marino `#162243` y azul claro
+ * `#D5DFF2`. Los tokens son semánticos; cada tema redefine sus valores y las
+ * utilidades de Tailwind los consumen en el punto de uso (`@theme inline`).
+ */
+@theme inline {
+  --color-canvas: var(--f-canvas);
+  --color-surface: var(--f-surface);
+  --color-elevated: var(--f-elevated);
+  --color-line: var(--f-line);
+  --color-line-strong: var(--f-line-strong);
+  --color-fg: var(--f-fg);
+  --color-fg-muted: var(--f-fg-muted);
+  --color-fg-subtle: var(--f-fg-subtle);
+  --color-accent: var(--f-accent);
+  --color-accent-hover: var(--f-accent-hover);
+  --color-accent-soft: var(--f-accent-soft);
+  --color-on-accent: var(--f-on-accent);
+  --color-privacy: var(--f-privacy);
+  --color-danger: var(--f-danger);
+}
+
+/* Tema claro: superficies con el azul claro del logo, texto en azul marino. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --f-canvas: #f3f6fc;
+  --f-surface: #ffffff;
+  --f-elevated: #eaf0f9;
+  --f-line: #dce4f2;
+  --f-line-strong: #c3d0e6;
+  --f-fg: #162243;
+  --f-fg-muted: #4e5f82;
+  --f-fg-subtle: #5a6a88;
+  --f-accent: #2e4c8a;
+  --f-accent-hover: #243d72;
+  --f-accent-soft: #24407a;
+  --f-on-accent: #ffffff;
+  --f-privacy: #8a5a00;
+  --f-danger: #b91c1c;
+  --f-map-idle: #d3dcec;
+  --f-map-active: #2e4c8a;
+  --f-map-active-stroke: #162243;
+}
+
+/* Tema oscuro: el azul marino del logo como base y el azul claro como acento. */
+:root[data-theme="dark"] {
   color-scheme: dark;
+  --f-canvas: #0a1020;
+  --f-surface: #121b30;
+  --f-elevated: #1a2541;
+  --f-line: #24304f;
+  --f-line-strong: #33436a;
+  --f-fg: #edf1fa;
+  --f-fg-muted: #a6b4d1;
+  --f-fg-subtle: #7d8ba9;
+  --f-accent: #6d8cd8;
+  --f-accent-hover: #89a4ec;
+  --f-accent-soft: #a3bcf5;
+  --f-on-accent: #0a1020;
+  --f-privacy: #fbbf24;
+  --f-danger: #f87171;
+  --f-map-idle: #26324f;
+  --f-map-active: #7f9be8;
+  --f-map-active-stroke: #a3bcf5;
 }
 
 html,
@@ -12,8 +75,8 @@ body,
 
 body {
   margin: 0;
-  background-color: #09090b;
-  color: #fafafa;
+  background-color: var(--f-canvas);
+  color: var(--f-fg);
   font-family:
     system-ui,
     -apple-system,
@@ -24,6 +87,28 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Superficies forzadas a oscuro: la cámara y el visor de fotos no siguen el tema. */
+.dark-surface {
+  --f-canvas: #09090b;
+  --f-surface: #18181b;
+  --f-elevated: #27272a;
+  --f-line: #27272a;
+  --f-line-strong: #3f3f46;
+  --f-fg: #fafafa;
+  --f-fg-muted: #a1a1aa;
+  --f-fg-subtle: #71717a;
+  --f-accent: #6d8cd8;
+  --f-accent-hover: #89a4ec;
+  --f-accent-soft: #a3bcf5;
+  --f-on-accent: #09090b;
+  --f-privacy: #fbbf24;
+  --f-danger: #f87171;
+  --f-map-idle: #26324f;
+  --f-map-active: #7f9be8;
+  --f-map-active-stroke: #a3bcf5;
+  color-scheme: dark;
 }
 
 /* Márgenes para la barra de estado/navegación de Android (edge-to-edge). */

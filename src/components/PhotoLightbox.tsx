@@ -58,15 +58,15 @@ export function PhotoLightbox({ hash, alt, onClose }: PhotoLightboxProps) {
       aria-modal="true"
       aria-label={alt}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col gap-3 bg-black/90 px-4 pt-safe-capture pb-safe-capture backdrop-blur-sm"
+      className="dark-surface fixed inset-0 z-50 flex flex-col gap-3 bg-black/90 px-4 pt-safe-capture pb-safe-capture backdrop-blur-sm"
     >
-      <div className="flex items-center justify-between gap-4 text-sm text-zinc-300">
+      <div className="flex items-center justify-between gap-4 text-sm text-fg">
         <span className="truncate">{alt}</span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar imagen"
-          className="rounded-lg border border-zinc-700 p-1.5 text-zinc-300 transition hover:border-zinc-500 hover:text-zinc-100"
+          className="rounded-lg border border-line-strong p-1.5 text-fg transition hover:border-line-strong hover:text-fg"
         >
           <X className="h-5 w-5" />
         </button>
@@ -77,7 +77,7 @@ export function PhotoLightbox({ hash, alt, onClose }: PhotoLightboxProps) {
         onClick={(event) => event.stopPropagation()}
       >
         {error ? (
-          <p className="max-w-md text-center text-sm text-red-300">
+          <p className="max-w-md text-center text-sm text-danger">
             No se pudo abrir la foto clínica: {error}
           </p>
         ) : src ? (
@@ -87,11 +87,11 @@ export function PhotoLightbox({ hash, alt, onClose }: PhotoLightboxProps) {
             className="max-h-full max-w-full rounded-xl object-contain"
           />
         ) : (
-          <p className="text-sm text-zinc-400">Descargando foto clínica…</p>
+          <p className="text-sm text-fg-muted">Descargando foto clínica…</p>
         )}
       </div>
 
-      <p className="text-center text-[11px] text-zinc-500">
+      <p className="text-center text-[11px] text-fg-subtle">
         Clic fuera de la foto o Escape para cerrar.
       </p>
     </div>

@@ -10,6 +10,8 @@ import {
   FileArchive,
   Lock,
   MapPin,
+  Moon,
+  Sun,
   Unlock,
   Upload,
   UserRound,
@@ -23,6 +25,7 @@ import { ExportDialog } from "./components/ExportDialog";
 import { PatientDetailView } from "./components/PatientDetailView";
 import { PractitionerProfileView } from "./components/PractitionerProfileView";
 import { formatBytes, formatDate } from "./lib/format";
+import { useTheme } from "./lib/theme";
 import type {
   CreatedVault,
   ExportSummary,
@@ -69,6 +72,7 @@ type ZoneTarget =
     };
 
 function App() {
+  const { theme, toggle: toggleTheme } = useTheme();
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -961,7 +965,7 @@ function App() {
   }
 
   return (
-    <main className="min-h-dvh bg-zinc-950 text-zinc-100">
+    <main className="min-h-dvh bg-canvas text-fg">
       <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-safe pb-safe sm:px-6 sm:pt-10 sm:pb-10">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
@@ -973,8 +977,17 @@ function App() {
             />
             <div>
               <h1 className="text-xl font-semibold tracking-tight">Fichio VE</h1>
-              <p className="text-sm text-zinc-400">Bóveda local cifrada</p>
+              <p className="text-sm text-fg-muted">Bóveda local cifrada</p>
             </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+              title={theme === "dark" ? "Tema claro" : "Tema oscuro"}
+              className="ml-auto rounded-lg border border-line p-2 text-fg-muted transition hover:border-line-strong hover:text-fg sm:ml-1"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
 
           {unlocked && (
@@ -984,7 +997,7 @@ function App() {
                   type="button"
                   onClick={() => startCapture()}
                   disabled={busy}
-                  className="flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                 >
                   <Camera className="h-4 w-4" />
                   Capturar
@@ -994,7 +1007,7 @@ function App() {
                 type="button"
                 onClick={() => setExportOpen(true)}
                 disabled={busy}
-                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
               >
                 <Download className="h-4 w-4" />
                 Exportar
@@ -1003,7 +1016,7 @@ function App() {
                 type="button"
                 onClick={() => void openProfile()}
                 disabled={busy}
-                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
               >
                 <UserRound className="h-4 w-4" />
                 Perfil
@@ -1012,7 +1025,7 @@ function App() {
                 type="button"
                 onClick={lockVault}
                 disabled={busy}
-                className="flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
               >
                 <Lock className="h-4 w-4" />
                 Bloquear
@@ -1024,7 +1037,7 @@ function App() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200"
+            className="flex items-start gap-3 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">{error}</span>
@@ -1032,7 +1045,7 @@ function App() {
               type="button"
               onClick={() => setError(null)}
               aria-label="Cerrar error"
-              className="shrink-0 rounded-md p-1 text-red-300/70 transition hover:bg-red-900/40 hover:text-red-100"
+              className="shrink-0 rounded-md p-1 text-danger/70 transition hover:bg-danger/10 hover:text-danger"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1042,7 +1055,7 @@ function App() {
         {notice && (
           <div
             role="status"
-            className="flex items-start gap-3 rounded-xl border border-emerald-900/60 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200"
+            className="flex items-start gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent-soft"
           >
             <Check className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">{notice}</span>
@@ -1050,7 +1063,7 @@ function App() {
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Cerrar aviso"
-              className="shrink-0 rounded-md p-1 text-emerald-300/70 transition hover:bg-emerald-900/40 hover:text-emerald-100"
+              className="shrink-0 rounded-md p-1 text-accent-soft/70 transition hover:bg-accent/10 hover:text-accent-soft"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1058,11 +1071,11 @@ function App() {
         )}
 
         {status === null ? (
-          <p className="text-sm text-zinc-400">Cargando…</p>
+          <p className="text-sm text-fg-muted">Cargando…</p>
         ) : phrase ? (
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+          <section className="rounded-2xl border border-line bg-surface p-6">
             <h2 className="text-lg font-semibold">Guardá estas 12 palabras</h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-2 text-sm text-fg-muted">
               Son la única forma de recuperar la clave si olvidás la contraseña.
               Anotálas en papel, en orden y fuera del teléfono. La lista es la
               estándar de BIP-39 (inglés).
@@ -1072,17 +1085,17 @@ function App() {
               {phrase.split(/\s+/).map((word, index) => (
                 <li
                   key={`${index}-${word}`}
-                  className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2"
+                  className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-3 py-2"
                 >
-                  <span className="w-5 text-right text-xs text-zinc-500">
+                  <span className="w-5 text-right text-xs text-fg-subtle">
                     {index + 1}
                   </span>
-                  <span className="font-mono text-sm text-zinc-100">{word}</span>
+                  <span className="font-mono text-sm text-fg">{word}</span>
                 </li>
               ))}
             </ol>
 
-            <p className="mt-4 text-xs text-zinc-500">
+            <p className="mt-4 text-xs text-fg-subtle">
               La frase recupera la clave, no las fotos. Para un respaldo completo
               necesitás una copia de la bóveda.
             </p>
@@ -1090,7 +1103,7 @@ function App() {
             <button
               type="button"
               onClick={confirmPhrase}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover"
             >
               <Check className="h-4 w-4" />
               Ya las guardé
@@ -1098,20 +1111,20 @@ function App() {
           </section>
         ) : !unlocked ? (
           restoring ? (
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <section className="rounded-2xl border border-line bg-surface p-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-elevated text-fg">
                   <ArchiveRestore className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-lg font-semibold">Restaurar bóveda</h2>
-                  <p className="mt-1 truncate font-mono text-xs text-zinc-500">
+                  <p className="mt-1 truncate font-mono text-xs text-fg-subtle">
                     {restorePath}
                   </p>
                 </div>
               </div>
 
-              <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+              <p className="mt-4 text-xs leading-relaxed text-fg-subtle">
                 Ingresá la contraseña que usás en Android. El paquete se valida
                 antes de escribir nada: si la contraseña es incorrecta o el
                 archivo está dañado, no se toca el disco.
@@ -1124,14 +1137,14 @@ function App() {
                   void restoreVault();
                 }}
               >
-                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                <label className="flex flex-col gap-1.5 text-sm text-fg">
                   Contraseña de la bóveda
                   <input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.currentTarget.value)}
                     autoComplete="current-password"
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                     placeholder="••••••••"
                   />
                 </label>
@@ -1140,7 +1153,7 @@ function App() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
                   >
                     <ArchiveRestore className="h-4 w-4" />
                     {busy ? "Restaurando…" : "Restaurar bóveda"}
@@ -1149,7 +1162,7 @@ function App() {
                     type="button"
                     onClick={() => void startRestore()}
                     disabled={busy}
-                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                    className="rounded-lg border border-line px-4 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
                   >
                     Elegir otro
                   </button>
@@ -1157,7 +1170,7 @@ function App() {
                     type="button"
                     onClick={cancelRestore}
                     disabled={busy}
-                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                    className="rounded-lg border border-line px-4 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
                   >
                     Cancelar
                   </button>
@@ -1165,21 +1178,21 @@ function App() {
               </form>
             </section>
           ) : !exists && !canCreate ? (
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <section className="rounded-2xl border border-line bg-surface p-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-elevated text-fg">
                   <ArchiveRestore className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold">Restaurar bóveda</h2>
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-fg-muted">
                     En escritorio la bóveda se crea en Android. Exportá un
                     paquete completo desde el teléfono y restauralo acá.
                   </p>
                 </div>
               </div>
 
-              <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+              <p className="mt-4 text-xs leading-relaxed text-fg-subtle">
                 Para un equipo nuevo hace falta un paquete <strong>full</strong>:
                 incluye las claves, la bóveda y las fotos. Después de restaurar,
                 la contraseña sigue siendo la que ya usás en Android.
@@ -1189,23 +1202,23 @@ function App() {
                 type="button"
                 onClick={() => void startRestore()}
                 disabled={busy}
-                className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
               >
                 <ArchiveRestore className="h-4 w-4" />
                 {busy ? "Abriendo…" : "Elegir paquete .zip"}
               </button>
             </section>
           ) : recovering ? (
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <section className="rounded-2xl border border-line bg-surface p-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-elevated text-fg">
                   <Unlock className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="text-lg font-semibold">
                     Recuperar con 12 palabras
                   </h2>
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-fg-muted">
                     Ingresá la frase de respaldo y elegí una contraseña nueva. La
                     anterior deja de funcionar; la bóveda y las fotos no se
                     recifran.
@@ -1230,9 +1243,9 @@ function App() {
                   {words.map((word, index) => (
                     <label
                       key={index}
-                      className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 py-1.5"
+                      className="flex items-center gap-2 rounded-lg border border-line bg-elevated px-2 py-1.5"
                     >
-                      <span className="w-5 text-right text-xs text-zinc-500">
+                      <span className="w-5 text-right text-xs text-fg-subtle">
                         {index + 1}
                       </span>
                       <input
@@ -1246,30 +1259,30 @@ function App() {
                         autoCapitalize="none"
                         spellCheck={false}
                         aria-label={`Palabra ${index + 1}`}
-                        className="w-full bg-transparent font-mono text-sm text-zinc-100 outline-none"
+                        className="w-full bg-transparent font-mono text-sm text-fg outline-none"
                         placeholder="palabra"
                       />
                     </label>
                   ))}
                 </div>
 
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-fg-subtle">
                   Podés pegar la frase completa en cualquiera de los campos.
                 </p>
 
-                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                <label className="flex flex-col gap-1.5 text-sm text-fg">
                   Nueva contraseña
                   <input
                     type="password"
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.currentTarget.value)}
                     autoComplete="new-password"
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                     placeholder="••••••••"
                   />
                 </label>
 
-                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                <label className="flex flex-col gap-1.5 text-sm text-fg">
                   Repetir nueva contraseña
                   <input
                     type="password"
@@ -1278,7 +1291,7 @@ function App() {
                       setNewConfirmation(event.currentTarget.value)
                     }
                     autoComplete="new-password"
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                     placeholder="••••••••"
                   />
                 </label>
@@ -1287,7 +1300,7 @@ function App() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
                   >
                     {busy ? "Recuperando…" : "Recuperar y cambiar contraseña"}
                   </button>
@@ -1295,7 +1308,7 @@ function App() {
                     type="button"
                     onClick={cancelRecovery}
                     disabled={busy}
-                    className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+                    className="rounded-lg border border-line px-4 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
                   >
                     Volver
                   </button>
@@ -1303,9 +1316,9 @@ function App() {
               </form>
             </section>
           ) : (
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <section className="rounded-2xl border border-line bg-surface p-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-elevated text-fg">
                   {exists ? (
                     <Unlock className="h-5 w-5" />
                   ) : (
@@ -1316,7 +1329,7 @@ function App() {
                   <h2 className="text-lg font-semibold">
                     {exists ? "Abrir bóveda" : "Crear bóveda"}
                   </h2>
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-fg-muted">
                     {exists
                       ? "Ingresá tu contraseña para desbloquear los datos."
                       : "Todo se cifra en este dispositivo. No hay servidores ni cuentas."}
@@ -1335,20 +1348,20 @@ function App() {
                   }
                 }}
               >
-                <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                <label className="flex flex-col gap-1.5 text-sm text-fg">
                   Contraseña
                   <input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.currentTarget.value)}
                     autoComplete={exists ? "current-password" : "new-password"}
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                    className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                     placeholder="••••••••"
                   />
                 </label>
 
                 {!exists && (
-                  <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                  <label className="flex flex-col gap-1.5 text-sm text-fg">
                     Repetir contraseña
                     <input
                       type="password"
@@ -1357,7 +1370,7 @@ function App() {
                         setConfirmation(event.currentTarget.value)
                       }
                       autoComplete="new-password"
-                      className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                      className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                       placeholder="••••••••"
                     />
                   </label>
@@ -1366,7 +1379,7 @@ function App() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
                 >
                   {busy
                     ? "Procesando…"
@@ -1381,7 +1394,7 @@ function App() {
                   type="button"
                   onClick={() => void startRestore()}
                   disabled={busy}
-                  className="mt-4 inline-flex items-center gap-2 text-sm text-emerald-400 transition hover:text-emerald-300 disabled:opacity-50"
+                  className="mt-4 inline-flex items-center gap-2 text-sm text-accent-soft transition hover:text-accent-soft disabled:opacity-50"
                 >
                   <ArchiveRestore className="h-4 w-4" />
                   Restaurar desde un paquete .zip
@@ -1389,7 +1402,7 @@ function App() {
               )}
 
               {!exists && devCreate && (
-                <p className="mt-3 text-xs text-amber-400/80">
+                <p className="mt-3 text-xs text-privacy/80">
                   Build de desarrollo: la creación en escritorio está habilitada
                   solo para pruebas.
                 </p>
@@ -1399,7 +1412,7 @@ function App() {
                 <button
                   type="button"
                   onClick={startRecovery}
-                  className="mt-4 text-sm text-emerald-400 transition hover:text-emerald-300"
+                  className="mt-4 text-sm text-accent-soft transition hover:text-accent-soft"
                 >
                   ¿Olvidaste la contraseña? Recuperar con 12 palabras
                 </button>
@@ -1448,11 +1461,11 @@ function App() {
           />
         ) : (
           <section className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+            <div className="rounded-2xl border border-line bg-surface p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-lg font-semibold">Pacientes</h2>
-                  <p className="mt-1 text-sm text-zinc-400">
+                  <p className="mt-1 text-sm text-fg-muted">
                     {summary
                       ? `${summary.patients} pacientes · ${summary.sessions} sesiones`
                       : "Directorio"}
@@ -1464,7 +1477,7 @@ function App() {
                     type="button"
                     onClick={addFromFile}
                     disabled={busy}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
                   >
                     <Upload className="h-4 w-4" />
                     {busy ? "Procesando…" : "Agregar desde archivo"}
@@ -1473,7 +1486,7 @@ function App() {
                     type="button"
                     onClick={() => void importVault()}
                     disabled={busy}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-line px-4 py-2 text-sm text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-60"
                   >
                     <FileArchive className="h-4 w-4" />
                     Importar paquete
@@ -1485,20 +1498,20 @@ function App() {
                 value={patientQuery}
                 onChange={(event) => setPatientQuery(event.currentTarget.value)}
                 placeholder="Buscar por nombre, código, ID o etiqueta"
-                className="mt-4 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                className="mt-4 w-full rounded-lg border border-line bg-elevated px-3 py-2 text-sm text-fg outline-none transition focus:border-accent/60"
               />
 
-              <p className="mt-3 text-xs text-zinc-500">
+              <p className="mt-3 text-xs text-fg-subtle">
                 Se abre el selector del sistema. La foto se procesa y se guarda
                 cifrada; el original no se conserva.
               </p>
             </div>
 
             {pendingPhotos.length > 0 && (
-              <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+              <div className="rounded-2xl border border-line bg-surface p-6">
                 <div className="flex flex-col gap-5">
                   <div>
-                    <p className="text-sm text-zinc-300">
+                    <p className="text-sm text-fg">
                       {pendingPhotos.length}{" "}
                       {pendingPhotos.length === 1
                         ? "foto lista"
@@ -1511,9 +1524,9 @@ function App() {
                           <img
                             src={url}
                             alt="Miniatura de la foto agregada"
-                            className="h-24 w-full rounded-lg bg-zinc-950 object-cover"
+                            className="h-24 w-full rounded-lg bg-elevated object-cover"
                           />
-                          <figcaption className="mt-1 flex flex-col gap-0.5 text-[10px] text-zinc-600">
+                          <figcaption className="mt-1 flex flex-col gap-0.5 text-[10px] text-fg-subtle">
                             <span className="truncate">
                               {info.width}×{info.height}
                             </span>
@@ -1526,7 +1539,7 @@ function App() {
                                   current: bodyZone,
                                 })
                               }
-                              className="inline-flex items-center gap-1 truncate text-left text-emerald-400/80 transition hover:text-emerald-300"
+                              className="inline-flex items-center gap-1 truncate text-left text-accent-soft/80 transition hover:text-accent-soft"
                             >
                               <MapPin className="h-3 w-3 shrink-0" />
                               {bodyZone ?? "Zona corporal"}
@@ -1535,7 +1548,7 @@ function App() {
                         </figure>
                       ))}
                     </div>
-                    <p className="mt-3 text-xs text-zinc-500">
+                    <p className="mt-3 text-xs text-fg-subtle">
                       Se procesan y guardan cifradas; los originales no se
                       conservan.
                     </p>
@@ -1548,7 +1561,7 @@ function App() {
                       void savePhoto();
                     }}
                   >
-                    <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                    <label className="flex flex-col gap-1.5 text-sm text-fg">
                       Asignar a
                       <select
                         value={saveMode}
@@ -1558,7 +1571,7 @@ function App() {
                           );
                           setSelectedPatientId("");
                         }}
-                        className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                        className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                       >
                         <option value="new">Paciente nuevo</option>
                         <option value="existing" disabled={patients.length === 0}>
@@ -1568,14 +1581,14 @@ function App() {
                     </label>
 
                     {saveMode === "existing" ? (
-                      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                      <label className="flex flex-col gap-1.5 text-sm text-fg">
                         Paciente
                         <select
                           value={selectedPatientId}
                           onChange={(event) =>
                             setSelectedPatientId(event.currentTarget.value)
                           }
-                          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                          className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                         >
                           <option value="">Elegí un paciente</option>
                           {patients.map((patient) => (
@@ -1587,7 +1600,7 @@ function App() {
                       </label>
                     ) : (
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                        <label className="flex flex-col gap-1.5 text-sm text-fg">
                           Nombre del paciente
                           <input
                             value={patientName}
@@ -1595,11 +1608,11 @@ function App() {
                               setPatientName(event.currentTarget.value)
                             }
                             autoComplete="off"
-                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                            className="rounded-lg border border-line bg-elevated px-3 py-2 text-fg outline-none transition focus:border-accent/60"
                             placeholder="Ana Gómez"
                           />
                         </label>
-                        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+                        <label className="flex flex-col gap-1.5 text-sm text-fg">
                           Código (opcional)
                           <input
                             value={patientCode}
@@ -1607,7 +1620,7 @@ function App() {
                               setPatientCode(event.currentTarget.value)
                             }
                             autoComplete="off"
-                            className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100 outline-none transition focus:border-emerald-500/60"
+                            className="rounded-lg border border-line bg-elevated px-3 py-2 font-mono text-fg outline-none transition focus:border-accent/60"
                             placeholder="PAC-#### (automático)"
                           />
                         </label>
@@ -1617,7 +1630,7 @@ function App() {
                     <button
                       type="submit"
                       disabled={busy}
-                      className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-2 self-start rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-60"
                     >
                       <Check className="h-4 w-4" />
                       {busy
@@ -1633,11 +1646,11 @@ function App() {
 
             <div className="flex flex-col gap-2">
               {patients.length === 0 ? (
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-6 py-10 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface px-6 py-10 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-elevated text-fg-muted">
                     <Users className="h-6 w-6" />
                   </div>
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-fg-muted">
                     {patientQuery.trim()
                       ? "No hay pacientes que coincidan con la búsqueda."
                       : "Todavía no hay pacientes. Agregá una foto para crear el primero."}
@@ -1650,25 +1663,25 @@ function App() {
                     type="button"
                     onClick={() => void openPatient(patient.id)}
                     disabled={busy}
-                    className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-5 py-4 text-left transition hover:border-zinc-700 disabled:opacity-60"
+                    className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4 text-left transition hover:border-line-strong disabled:opacity-60"
                   >
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-zinc-100">
+                      <div className="truncate font-medium text-fg">
                         {patient.fullName || patient.code}
                       </div>
-                      <div className="mt-1 text-xs text-zinc-500">
+                      <div className="mt-1 text-xs text-fg-subtle">
                         {patient.code} · {patient.sessions}{" "}
                         {patient.sessions === 1 ? "sesión" : "sesiones"} ·{" "}
                         {patient.photos}{" "}
                         {patient.photos === 1 ? "foto" : "fotos"}
                       </div>
                       {patient.tags.length > 0 && (
-                        <div className="mt-1 truncate text-[11px] text-zinc-600">
+                        <div className="mt-1 truncate text-[11px] text-fg-subtle">
                           {patient.tags.join(" · ")}
                         </div>
                       )}
                     </div>
-                    <div className="shrink-0 text-right text-xs text-zinc-500">
+                    <div className="shrink-0 text-right text-xs text-fg-subtle">
                       {patient.lastSessionAt
                         ? formatDate(patient.lastSessionAt)
                         : "Sin sesiones"}
@@ -1679,7 +1692,7 @@ function App() {
             </div>
           </section>
         )}
-        <footer className="mt-auto text-xs leading-relaxed text-zinc-600">
+        <footer className="mt-auto text-xs leading-relaxed text-fg-subtle">
           Los datos no salen del dispositivo. La contraseña y la frase de 12
           palabras no reemplazan una copia de la bóveda.
         </footer>

@@ -41,21 +41,21 @@ export function PatientDetailView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 self-start text-sm text-zinc-400 transition hover:text-zinc-100"
+        className="inline-flex items-center gap-2 self-start text-sm text-fg-muted transition hover:text-fg"
       >
         <ArrowLeft className="h-4 w-4" />
         Directorio
       </button>
 
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
+      <div className="rounded-2xl border border-line bg-surface p-6">
         <h2 className="text-xl font-semibold">
           {patient.fullName || patient.code}
         </h2>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-fg-muted">
           {patient.code}
           {patient.externalId ? ` · ${patient.externalId}` : ""}
         </p>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-fg-subtle">
           {patient.sessions} {patient.sessions === 1 ? "sesión" : "sesiones"} ·{" "}
           {patient.photos} {patient.photos === 1 ? "foto" : "fotos"}
         </p>
@@ -65,7 +65,7 @@ export function PatientDetailView({
             {patient.tags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400"
+                className="rounded-full border border-line-strong px-2 py-0.5 text-[11px] text-fg-muted"
               >
                 {tag}
               </span>
@@ -73,19 +73,19 @@ export function PatientDetailView({
           </div>
         )}
 
-        <label className="mt-4 inline-flex items-center gap-2 text-xs text-zinc-400">
+        <label className="mt-4 inline-flex items-center gap-2 text-xs text-fg-muted">
           <input
             type="checkbox"
             checked={showArchived}
             onChange={(event) => onToggleArchived(event.currentTarget.checked)}
-            className="h-4 w-4 accent-emerald-500"
+            className="h-4 w-4 accent-[var(--f-accent)]"
           />
           Mostrar archivados
         </label>
       </div>
 
       {sessions.length === 0 ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-8 text-center text-sm text-zinc-500">
+        <div className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-fg-subtle">
           {showArchived
             ? "No hay sesiones para este paciente."
             : "No hay sesiones activas. Activá “Mostrar archivados” para ver las archivadas."}

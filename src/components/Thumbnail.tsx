@@ -47,24 +47,24 @@ export function Thumbnail({
     };
   }, [hash, hasThumbnail]);
 
-  const frame = `relative block overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 ${size}`;
+  const frame = `relative block overflow-hidden rounded-lg border border-line bg-elevated ${size}`;
 
   let body;
   if (!hasThumbnail) {
     body = (
-      <span className="flex h-full w-full items-center justify-center text-zinc-600">
+      <span className="flex h-full w-full items-center justify-center text-fg-subtle">
         <ImageOff className="h-5 w-5" />
       </span>
     );
   } else if (failed) {
     body = (
-      <span className="flex h-full w-full items-center justify-center text-center text-[10px] text-zinc-600">
+      <span className="flex h-full w-full items-center justify-center text-center text-[10px] text-fg-subtle">
         No se pudo cargar
       </span>
     );
   } else if (!src) {
     body = (
-      <span className="flex h-full w-full items-center justify-center text-[10px] text-zinc-600">
+      <span className="flex h-full w-full items-center justify-center text-[10px] text-fg-subtle">
         Cargando…
       </span>
     );
@@ -88,7 +88,7 @@ export function Thumbnail({
         onClick={() => onOpen(hash)}
         aria-label={`Ampliar ${alt}`}
         title="Ver en grande"
-        className={`${frame} cursor-zoom-in outline-none transition hover:border-zinc-600 focus-visible:ring-2 focus-visible:ring-emerald-500/60`}
+        className={`${frame} cursor-zoom-in outline-none transition hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/60`}
       >
         {body}
       </button>

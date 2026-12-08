@@ -62,24 +62,24 @@ export function SessionCard({
   }
 
   return (
-    <article className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+    <article className="rounded-2xl border border-line bg-surface p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm text-zinc-300">
-          <CalendarDays className="h-4 w-4 text-zinc-500" />
+        <div className="flex items-center gap-2 text-sm text-fg">
+          <CalendarDays className="h-4 w-4 text-fg-subtle" />
           {formatDate(session.date)}
         </div>
         <div className="flex items-center gap-2">
           {session.conflict && (
             <span
               title="Hay dos versiones de esta evolución"
-              className="inline-flex items-center gap-1 rounded-full border border-amber-900/60 bg-amber-950/30 px-2 py-0.5 text-[11px] text-amber-300"
+              className="inline-flex items-center gap-1 rounded-full border border-privacy/40 bg-privacy/10 px-2 py-0.5 text-[11px] text-privacy"
             >
               <AlertTriangle className="h-3 w-3" />
               Conflicto
             </span>
           )}
           {session.deleted && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-900/60 bg-amber-950/30 px-2 py-0.5 text-[11px] text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-privacy/40 bg-privacy/10 px-2 py-0.5 text-[11px] text-privacy">
               <Archive className="h-3 w-3" />
               Archivada
             </span>
@@ -93,7 +93,7 @@ export function SessionCard({
                 ? undefined
                 : "Se conserva en el historial clínico"
             }
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-2.5 py-1 text-[11px] text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-[11px] text-fg-muted transition hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             {session.deleted ? (
               <ArchiveRestore className="h-3.5 w-3.5" />
@@ -108,11 +108,11 @@ export function SessionCard({
       {session.note ? (
         <div className="mt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-wide text-zinc-500">
+            <span className="text-[11px] uppercase tracking-wide text-fg-subtle">
               Evolución vigente
             </span>
             {history.length > 0 && (
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-[11px] text-fg-subtle">
                 {history.length}{" "}
                 {history.length === 1
                   ? "versión anterior conservada"
@@ -120,21 +120,21 @@ export function SessionCard({
               </span>
             )}
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-200">
+          <p className="mt-1 whitespace-pre-wrap text-sm text-fg">
             {session.note}
           </p>
         </div>
       ) : (
-        <p className="mt-3 text-sm text-zinc-600">Sin evolución registrada.</p>
+        <p className="mt-3 text-sm text-fg-subtle">Sin evolución registrada.</p>
       )}
 
       {session.conflicts.length > 0 && (
-        <div className="mt-3 rounded-xl border border-amber-900/60 bg-amber-950/20 p-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-amber-300">
+        <div className="mt-3 rounded-xl border border-privacy/40 bg-privacy/10 p-3">
+          <div className="flex items-center gap-2 text-xs font-medium text-privacy">
             <AlertTriangle className="h-4 w-4" />
             Conflicto de evolución
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+          <p className="mt-1 text-xs leading-relaxed text-fg-muted">
             Elegí la versión que querés conservar. Se agrega una revisión nueva y
             las anteriores no se borran.
           </p>
@@ -145,7 +145,7 @@ export function SessionCard({
                 key={conflict.parentId ?? `root-${index}`}
                 className="flex flex-col gap-2"
               >
-                <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+                <p className="text-[11px] uppercase tracking-wide text-fg-subtle">
                   Versiones en conflicto
                 </p>
                 {conflict.revisionIds.map((revisionId) => {
@@ -155,10 +155,10 @@ export function SessionCard({
                   return (
                     <div
                       key={revisionId}
-                      className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2"
+                      className="rounded-lg border border-line bg-elevated p-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] text-zinc-500">
+                        <span className="text-[11px] text-fg-subtle">
                           {formatDateTime(revision.createdAt)}
                         </span>
                         <button
@@ -167,12 +167,12 @@ export function SessionCard({
                             void onResolveConflict(session.id, revisionId)
                           }
                           disabled={busy}
-                          className="rounded-lg border border-amber-800/70 px-2.5 py-1 text-[11px] text-amber-200 transition hover:border-amber-600 hover:text-amber-100 disabled:opacity-50"
+                          className="rounded-lg border border-privacy/40 px-2.5 py-1 text-[11px] text-privacy transition hover:border-privacy/50 hover:text-privacy disabled:opacity-50"
                         >
                           Elegir esta versión
                         </button>
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-300">
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-fg">
                         {revision.text}
                       </p>
                     </div>
@@ -187,21 +187,21 @@ export function SessionCard({
       {history.length > 0 && (
         <details
           open
-          className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/40 px-3 py-2"
+          className="mt-3 rounded-xl border border-line bg-elevated/60 px-3 py-2"
         >
-          <summary className="cursor-pointer select-none text-xs text-zinc-400 transition hover:text-zinc-200">
+          <summary className="cursor-pointer select-none text-xs text-fg-muted transition hover:text-fg">
             Historial de evoluciones ({history.length})
           </summary>
           <ol className="mt-3 flex flex-col gap-3">
             {history.map((revision, index) => (
               <li
                 key={revision.id}
-                className="border-l border-zinc-800 pl-3"
+                className="border-l border-line pl-3"
               >
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-[11px] text-fg-subtle">
                   {formatDateTime(revision.createdAt)} · versión {index + 1}
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-300">
+                <p className="mt-1 whitespace-pre-wrap text-sm text-fg">
                   {revision.text}
                 </p>
               </li>
@@ -227,7 +227,7 @@ export function SessionCard({
                     })
                   }
                 />
-                <figcaption className="flex max-w-24 flex-col gap-0.5 text-[10px] text-zinc-500">
+                <figcaption className="flex max-w-24 flex-col gap-0.5 text-[10px] text-fg-subtle">
                   {attachment.label && (
                     <span className="truncate">{attachment.label}</span>
                   )}
@@ -240,7 +240,7 @@ export function SessionCard({
                         attachment.bodyZone,
                       )
                     }
-                    className="inline-flex items-center gap-1 truncate text-left text-emerald-400/80 transition hover:text-emerald-300"
+                    className="inline-flex items-center gap-1 truncate text-left text-accent-soft/80 transition hover:text-accent-soft"
                   >
                     <MapPin className="h-3 w-3 shrink-0" />
                     {attachment.bodyZone ?? "Zona corporal"}
@@ -250,7 +250,7 @@ export function SessionCard({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-zinc-600">Sin fotos.</p>
+          <p className="text-xs text-fg-subtle">Sin fotos.</p>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
@@ -258,7 +258,7 @@ export function SessionCard({
             type="button"
             onClick={() => void onAddPhotos(session.id)}
             disabled={busy}
-            className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-line px-3 py-1.5 text-xs text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
           >
             <ImagePlus className="h-3.5 w-3.5" />
             {busy ? "Agregando…" : "Agregar fotos"}
@@ -269,7 +269,7 @@ export function SessionCard({
               type="button"
               onClick={() => onCapturePhotos(session.id)}
               disabled={busy}
-              className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-700 hover:text-zinc-100 disabled:opacity-50"
+              className="inline-flex items-center gap-2 self-start rounded-lg border border-line px-3 py-1.5 text-xs text-fg transition hover:border-line-strong hover:text-fg disabled:opacity-50"
             >
               <Camera className="h-3.5 w-3.5" />
               Capturar fotos
@@ -281,7 +281,7 @@ export function SessionCard({
       <form className="mt-5 flex flex-col gap-2" onSubmit={submit}>
         <label
           htmlFor={`note-${session.id}`}
-          className="text-[11px] uppercase tracking-wide text-zinc-500"
+          className="text-[11px] uppercase tracking-wide text-fg-subtle"
         >
           Nueva evolución
         </label>
@@ -292,17 +292,17 @@ export function SessionCard({
           disabled={disabled}
           rows={3}
           placeholder="Dictá o escribí la evolución clínica…"
-          className="min-h-28 w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 outline-none transition focus:border-emerald-500/60 disabled:opacity-60"
+          className="min-h-28 w-full resize-y rounded-lg border border-line bg-elevated px-3 py-2 text-base text-fg outline-none transition focus:border-accent/60 disabled:opacity-60"
         />
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={disabled || !draft.trim()}
-            className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+            className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
           >
             {saving || busy ? "Guardando…" : "Guardar evolución"}
           </button>
-          <span className="text-[11px] text-zinc-600">
+          <span className="text-[11px] text-fg-subtle">
             Se guarda como revisión nueva; las anteriores no se borran.
           </span>
         </div>
