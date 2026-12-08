@@ -1,5 +1,12 @@
 # Fichio VE 🩺🔒
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/logo2.svg">
+    <img src="public/logo1.svg" alt="Fichio VE" width="120">
+  </picture>
+</p>
+
 **Fichio VE** (*Visual Evolution*) documenta la evolución visual de pacientes con fotografías
 clínicas, sin que esas fotos se mezclen con el carrete del teléfono.
 

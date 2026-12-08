@@ -9,7 +9,6 @@ import {
   Download,
   FileArchive,
   Lock,
-  Shield,
   Unlock,
   Upload,
   UserRound,
@@ -870,9 +869,12 @@ function App() {
       <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-safe pb-safe sm:px-6 sm:pt-10 sm:pb-10">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
-              <Shield className="h-6 w-6" />
-            </div>
+            <img
+              src="/logo2.svg"
+              alt=""
+              aria-hidden="true"
+              className="h-11 w-11"
+            />
             <div>
               <h1 className="text-xl font-semibold tracking-tight">Fichio VE</h1>
               <p className="text-sm text-zinc-400">Bóveda local cifrada</p>
