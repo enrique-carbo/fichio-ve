@@ -153,4 +153,4 @@ en cada exportación.
 
 ## 📄 Licencia
 
-MIT.
+Apache License 2.0. Ver [`LICENSE`](../LICENSE) y [`NOTICE`](../NOTICE).

@@ -130,3 +130,9 @@ advierte antes de generarlos.
 
 La app facilita el cumplimiento de buenas prácticas de custodia y cifrado, pero **no declara
 cumplimiento legal por sí sola**.
+
+---
+
+## Licencia
+
+Apache License 2.0. Ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE).
