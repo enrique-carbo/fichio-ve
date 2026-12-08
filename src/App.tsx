@@ -373,16 +373,21 @@ function App() {
 
   async function exportVault(kind: "full" | "inc") {
     setExportOpen(false);
-    const today = new Date().toISOString().slice(0, 10);
-    const path = await run(() =>
-      save({
-        defaultPath: `fichio-ve-${kind}-${today}.zip`,
-        filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
-      }),
-    );
-    if (!path) return;
+    const isAndroid = status?.android ?? false;
+    let finalPath: string | null = null;
 
-    const finalPath = path.toLowerCase().endsWith(".zip") ? path : `${path}.zip`;
+    if (!isAndroid) {
+      const today = new Date().toISOString().slice(0, 10);
+      const path = await run(() =>
+        save({
+          defaultPath: `fichio-ve-${kind}-${today}.zip`,
+          filters: [{ name: "Paquete Fichio VE", extensions: ["zip"] }],
+        }),
+      );
+      if (!path) return;
+      finalPath = path.toLowerCase().endsWith(".zip") ? path : `${path}.zip`;
+    }
+
     const exported = await run(() =>
       invoke<ExportSummary>("export_vault_zip", {
         path: finalPath,

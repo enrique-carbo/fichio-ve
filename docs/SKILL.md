@@ -108,9 +108,10 @@ colorimétrica.
    importador lo informa como falta local, no como corrupción.
 7. **El estado local (`media/!estado.local`: `purged` + `exported`) no se exporta nunca.** Es
    estado del dispositivo. `exported` decide qué entra en un `inc` y qué se puede liberar.
-8. **Android y el destino `content://`:** el selector de guardado devuelve un documento, no una ruta
-   del filesystem. La exportación abre ese descriptor con `tauri-plugin-fs` y escribe el `.zip`
-   directo; en escritorio se mantiene temporal + `rename` atómico.
+8. **Android y el destino de exportación:** el `.zip` se genera en la caché privada de la app y un
+   plugin nativo lo copia al documento elegido dentro del callback del selector. Ese callback es el
+   único momento en que el permiso temporal del proveedor (Drive, Files, etc.) está vigente. En
+   escritorio se mantiene temporal + `rename` atómico.
 
 ---
 

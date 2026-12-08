@@ -1,4 +1,7 @@
-# Add project specific ProGuard rules here.
+# Plugin nativo de Fichio VE: se registra por reflexión desde Rust.
+-keep class com.ecarbo.fichio_ve.SaveFilePlugin { *; }
+-keep class com.ecarbo.fichio_ve.SaveFileOptions { *; }
+
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #

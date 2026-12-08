@@ -12,7 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+#[cfg(target_os = "android")]
+use tauri::plugin::PluginHandle;
+use tauri::plugin::TauriPlugin;
+use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions as FsOpenOptions};
 use zeroize::Zeroizing;
 
@@ -38,6 +41,27 @@ struct UnlockedVault {
     dek: Arc<EncryptionKey>,
     vault: VaultData,
     dir: PathBuf,
+}
+
+#[cfg(target_os = "android")]
+struct SaveFileHandle<R: Runtime>(PluginHandle<R>);
+
+fn save_file_plugin<R: Runtime>() -> TauriPlugin<R> {
+    tauri::plugin::Builder::new("fichio-save")
+        .setup(|app, api| {
+            #[cfg(target_os = "android")]
+            {
+                let handle =
+                    api.register_android_plugin("com.ecarbo.fichio_ve", "SaveFilePlugin")?;
+                app.manage(SaveFileHandle(handle));
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                let _ = (app, api);
+            }
+            Ok(())
+        })
+        .build()
 }
 
 #[derive(Default)]
@@ -803,10 +827,31 @@ async fn update_practitioner_profile(
     Ok(profile)
 }
 
-/// Exporta un paquete `.zip` completo con la bóveda y los medios presentes.
+/// Abre el selector nativo de Android y copia el zip al documento elegido.
+#[cfg(target_os = "android")]
+fn save_android_export(app: &AppHandle, source: &Path, file_name: &str) -> Result<(), String> {
+    let handle = app.state::<SaveFileHandle<tauri::Wry>>();
+    handle
+        .0
+        .run_mobile_plugin::<serde_json::Value>(
+            "saveFile",
+            serde_json::json!({
+                "sourcePath": source.to_string_lossy(),
+                "fileName": file_name,
+            }),
+        )
+        .map_err(|err| err.to_string())?;
+    Ok(())
+}
+
+/// Exporta un paquete `.zip`.
+///
+/// En escritorio se recibe una ruta elegida con el selector. En Android, si no hay ruta, se genera
+/// un zip en la caché de la app y un plugin nativo lo copia al documento elegido dentro del
+/// callback del selector, donde el permiso temporal del proveedor todavía está vigente.
 #[tauri::command]
 async fn export_vault_zip(
-    path: String,
+    path: Option<String>,
     kind: String,
     app: AppHandle,
     state: State<'_, AppState>,
@@ -815,32 +860,68 @@ async fn export_vault_zip(
 
     tauri::async_runtime::spawn_blocking(move || {
         let now = now_ms();
-        let content_uri = path.starts_with("content://");
 
-        if content_uri {
-            let file_path = FilePath::from_str(&path)
-                .map_err(|_| "ruta de exportación inválida".to_string())?;
-            let mut options = FsOpenOptions::new();
-            options.write(true).create(true).truncate(true);
-            let file = app
-                .fs()
-                .open(file_path, options)
-                .map_err(|err| format!("no se pudo abrir el destino: {err}"))?;
+        if let Some(path) = path.filter(|value| !value.trim().is_empty()) {
+            let content_uri = path.starts_with("content://");
+
+            if content_uri {
+                let file_path = FilePath::from_str(&path)
+                    .map_err(|_| "ruta de exportación inválida".to_string())?;
+                let mut options = FsOpenOptions::new();
+                options.write(true).create(true).truncate(true);
+                let file = app
+                    .fs()
+                    .open(file_path, options)
+                    .map_err(|err| format!("no se pudo abrir el destino: {err}"))?;
+
+                let result = match kind.as_str() {
+                    "full" => crate::sync::export_full_to_file(&vault, &dek, &dir, file, now),
+                    "inc" => crate::sync::export_incremental_to_file(&vault, &dek, &dir, file, now),
+                    _ => return Err("tipo de exportación inválido".to_string()),
+                };
+                return result.map_err(|err| err.to_string());
+            }
 
             let result = match kind.as_str() {
-                "full" => crate::sync::export_full_to_file(&vault, &dek, &dir, file, now),
-                "inc" => crate::sync::export_incremental_to_file(&vault, &dek, &dir, file, now),
+                "full" => crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now),
+                "inc" => crate::sync::export_incremental(&vault, &dek, &dir, Path::new(&path), now),
                 _ => return Err("tipo de exportación inválido".to_string()),
             };
             return result.map_err(|err| err.to_string());
         }
 
-        let result = match kind.as_str() {
-            "full" => crate::sync::export_full(&vault, &dek, &dir, Path::new(&path), now),
-            "inc" => crate::sync::export_incremental(&vault, &dek, &dir, Path::new(&path), now),
-            _ => return Err("tipo de exportación inválido".to_string()),
-        };
-        result.map_err(|err| err.to_string())
+        #[cfg(target_os = "android")]
+        {
+            let cache_dir = app.path().app_cache_dir().map_err(|err| err.to_string())?;
+            fs::create_dir_all(&cache_dir).map_err(|err| err.to_string())?;
+            let file_name = format!("fichio-ve-{kind}-{now}.zip");
+            let temp = cache_dir.join(&file_name);
+
+            let result = match kind.as_str() {
+                "full" => crate::sync::export_full(&vault, &dek, &dir, &temp, now),
+                "inc" => crate::sync::export_incremental(&vault, &dek, &dir, &temp, now),
+                _ => return Err("tipo de exportación inválido".to_string()),
+            };
+
+            let summary = match result {
+                Ok(summary) => summary,
+                Err(err) => {
+                    let _ = fs::remove_file(&temp);
+                    return Err(err.to_string());
+                }
+            };
+
+            if let Err(err) = save_android_export(&app, &temp, &file_name) {
+                let _ = fs::remove_file(&temp);
+                return Err(err);
+            }
+
+            let _ = fs::remove_file(&temp);
+            return Ok(summary);
+        }
+
+        #[cfg(not(target_os = "android"))]
+        Err("destino de exportación requerido".to_string())
     })
     .await
     .map_err(|err| err.to_string())?
@@ -1223,6 +1304,7 @@ async fn set_session_archived(
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .plugin(save_file_plugin())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
