@@ -86,6 +86,7 @@ resto; no hay fuente de iconos ni sprite.
 | Captura | `Aperture` `SwitchCamera` `Zap` `RotateCcw` `Check` `X` |
 | Sesión y expediente | `Calendar` `Tag` `FileText` `MessageSquare` |
 | Comparador | `Columns2` `MoveHorizontal` `ZoomIn` `ZoomOut` `Maximize2` |
+| Visor de fotos | `ZoomIn` `ZoomOut` `Maximize2` `X` |
 | Informes | `FileDown` `FileText` `Printer` |
 | Sincronización | `Upload` `Download` `RefreshCw` `HardDrive` `CloudOff` |
 | Mantenimiento | `Archive` `ArchiveRestore` `Trash2` `Gauge` |
@@ -242,6 +243,8 @@ análisis; es donde se toma la foto.
 - En conflicto, se muestran las versiones enfrentadas y se puede **elegir una**. La elección crea
   una revisión de merge con `mergedFrom`; las anteriores se conservan.
 - Tocar una miniatura abre la foto clínica a tamaño completo; la ruta del original no se guarda.
+  El visor permite **zoom 1×–5×** con botones, rueda o pellizco, paneo con arrastre y reinicio. El
+  zoom es digital: no agrega detalle que la foto no tenga.
 - Cada foto puede tener una **zona corporal** opcional. Se asigna desde la miniatura o antes de
   guardar una foto pendiente, con un mapa anterior/posterior.
 - Filtro **"Mostrar archivados"** con marca visual.
